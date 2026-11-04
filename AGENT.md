@@ -142,4 +142,13 @@ quaquaquiz/
 
 ---
 
+## 10. `specs/CAPTURE.md` não é spec
+
+`specs/CAPTURE.md` é o caderno de descoberta (falas do dono do produto, ainda sem requisito).
+**Você não implementa nada a partir dele** e não o considera fonte de verdade. Uma ideia só é
+acionável quando aparece como `R-xx` num documento numerado de `specs/`. Se encontrar algo lá que
+precisa existir, pare e pergunte — não "adiante" a decisão por conta própria.
+
+---
+
 **Comece agora por:** `specs/13-roadmap.md` → milestone **M0**.

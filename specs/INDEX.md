@@ -26,6 +26,9 @@ aqui está o conteúdo. Numeração = ordem de leitura sugerida.
 | Seu checklist de progresso | [PROGRESS](PROGRESS.md) |
 | Referência executável de scoring | [reference/scoring.reference.ts](reference/scoring.reference.ts) (`node specs/reference/verify.ts`) |
 | Template de ADR / PR | [templates/adr.md](templates/adr.md) · `.github/pull_request_template.md` |
+| Ideias ainda em descoberta (**não normativo**) | [CAPTURE](CAPTURE.md) |
+
+> `CAPTURE.md` é caderno de campo. Nada é implementável até virar `R-xx` num doc numerado.
 
 ## Regras de manutenção da spec
 
