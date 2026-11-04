@@ -84,15 +84,30 @@ frontend/          (Vue)
 
 | ⏳ | Questão | Onde |
 |---|---|---|
-| P-01 | ~~linguagem do servidor~~ | **resolvida: Go** (C-04) |
-| P-02 | como o binário encontra o `quiz.yaml` (flag? env? ao lado do executável?) | 16 §5 |
+| ~~P-01~~ | ~~linguagem do servidor~~ | **resolvida: Go** (C-04) |
+| ~~P-02~~ | ~~como achar o YAML~~ | **resolvida: varre o diretório do binário por `*.qqq.yaml`** (C-06) |
+| ~~P-07~~ | ~~lista de quizzes~~ | **resolvida: vários quizzes coexistindo** (C-06) |
+| ~~P-09~~ | ~~login/admin~~ | **resolvida: sem contas; admin = token por boot na querystring** (C-05) |
 | P-03 | schema exato do YAML | 16 §5 |
 | P-04 | formato exato do MD de resultado | 16 §5 |
-| P-05 | uma partida por vez ou várias salas? | 16 §5 |
-| P-06 | tempo real (placar ao vivo) ou não? decide WS/SSE/polling | 16 §5 |
-| P-07 | um quiz por vez ou lista de quizzes? | 16 §5 |
+| P-05 | uma partida por quiz ao mesmo tempo? (vários quizzes rodando juntos?) | 16 §5 |
+| P-06 | tempo real (lista de conectados/placar) → WS, SSE ou polling? | 16 §5 |
 | P-08 | onde o MD é gravado | 16 §5 |
-| P-12 | existe UI de edição do quiz, ou só o YAML? | 16 §5 |
 | P-13 | forma do frontend (Nuxt SPA vs Vue puro) | §4 acima |
+| P-14…P-26 | ban, token em cookie, importação, re-scan do diretório, edição com partida rodando… | [`17-server-and-admin.md`](17-server-and-admin.md) §8 |
 | — | roteador HTTP (`net/http` do Go 1.22+, Chi, Echo…) | a decidir junto com P-06 |
 | — | biblioteca YAML em Go (`gopkg.in/yaml.v3` vs outra) | a decidir junto com P-03 |
+
+## 7. Superfície de URLs e administração
+
+O painel de administração, o token de acesso, a descoberta de `*.qqq.yaml`, a edição/criação de quiz
+e a importação estão especificados em [`17-server-and-admin.md`](17-server-and-admin.md). Resumo da
+forma:
+
+```
+GET /admin?token=…              lista de quizzes        (só com token)
+GET /admin/q/{quiz}?token=…     administra um quiz     (só com token)
+GET /q/{quiz}                   entrada do jogador     (pública, celular)
+```
+
+O token nasce a cada boot e é impresso no stdout — não há persistência de identidade de admin.

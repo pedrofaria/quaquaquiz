@@ -1,0 +1,136 @@
+# 17 — Servidor, painel de administração e administração de quiz
+
+> Capturado de `CAPTURE` C-05…C-09 (2026-11-03). Complementa a arquitetura em
+> [`02-architecture.md`](02-architecture.md) e obedece às restrições de
+> [`16-project-constraints.md`](16-project-constraints.md).
+> Onde não houve fala do dono do produto, está marcado `⏳ P-nn` — **não invente**.
+
+## 1. Boot do servidor
+
+| Item | Decisão |
+|---|---|
+| Ao iniciar | O processo **imprime no output** o link de acesso ao painel de administração |
+| Autenticação do painel | **Token randômico gerado a cada inicialização** (novo a cada run) |
+| Como o token viaja | **Na querystring do link** impresso |
+| Nível de segurança | **Este é o teto aceito**: token na URL é a única proteção do painel (decisão consciente do dono) |
+| Persistência do token | **Nenhuma** — reiniciou, token novo; o anterior morre |
+| Usuários/contas | **Não existem** — o token *é* a identidade do administrador |
+
+**Decorências obrigatórias (não são features, são consequência):**
+
+| # | Decorência |
+|---|---|
+| D-01 | O token precisa ser **suficientemente longo e aleatório** (CSPRNG), senão a URL vira adivinhação |
+| D-02 | Comparação de token deve ser **constant-time** (sem vazar timing) |
+| D-03 | O servidor deve responder com `Referrer-Policy: no-referrer` no painel, para o token não vazar ao clicar em link externo |
+| D-04 | O link deve ser impresso **uma única vez por boot**, no stdout, pronto para copiar/colar |
+| D-05 | Sem token válido ⇒ painel inacessível (403), inclusive para as rotas de API do admin |
+| D-06 | O token não aparece em log de requisição (logar só `token=<redacted>`) |
+
+> **Risco conhecido e aceito:** token em querystring fica no histórico do navegador, em logs de proxy
+> e no `Referer`. As decorências acima reduzem o dano; a decisão de segurança (escopo LAN/uso próprio)
+> é do dono do produto, registrada aqui para que não seja "descoberta" depois.
+
+## 2. Descoberta de quizzes
+
+| Item | Decisão |
+|---|---|
+| Diretório varrido | **O mesmo diretório do binário** |
+| Padrão de arquivo | **`<algum nome>.qqq.yaml`** (ex.: `historia-do-brasil.qqq.yaml`) |
+| Quantidade | Vários quizzes coexistindo (é uma **lista**, não um arquivo único) |
+| Escrita desses arquivos | O app **importa** e **cria** nesse diretório (ver §4 e §5) |
+| Parse | YAML validado; arquivo inválido não derruba o servidor — vira item com erro na lista |
+
+**Decorências:**
+
+| # | Decorência |
+|---|---|
+| D-07 | O `<algum nome>` é o identificador estável do quiz na URL/QR; precisa ser seguro em URL (kebab-case) |
+| D-08 | O escaneamento deve ser tolerante: 1 YAML quebrado não pode impedir os outros de rodar |
+| D-09 | A lista precisa mostrar o **erro de validação** do arquivo inválido (não esconder) |
+
+`⏳ P-19` — a varredura é **só no boot** ou há re-escaneamento (ao abrir a lista / watcher de diretório)?
+
+## 3. Painel de administração — tela 1: lista de quizzes
+
+Funcionalidade pedida: **visualizar todos os quizzes disponíveis para rodar, com opção de entrar na
+administração de um quiz específico**.
+
+| Elemento | Conteúdo |
+|---|---|
+| Lista | cada `<nome>.qqq.yaml` encontrado: nome do quiz, nº de perguntas, status (pronto / com erro), estado da partida (parado / em andamento) |
+| Ação primária | **Entrar na administração** daquele quiz |
+| Global | **[Importar quiz]** · **[Criar novo quiz]** (ver §4 e §5) |
+
+`⏳ P-20` — o que é mostrado quando o diretório não tem nenhum `.qqq.yaml`? (proposta: estado vazio com
+os dois botões e a explicação do padrão de nome)
+
+## 4. Administração de um quiz — tela 2
+
+Tudo abaixo é por quiz. Origem: C-07.
+
+| # | Funcionalidade | Comportamento esperado | Pendência |
+|---|---|---|---|
+| A1 | **Editar o quiz** | alterar perguntas/alternativas/gabarito; grava de volta no `<nome>.qqq.yaml` | ⏳ P-21: editar enquanto roda? (proposta: só com o quiz parado) · ⏳ P-22: backup do arquivo antes de gravar? |
+| A2 | **Compartilhar quiz** | link de entrada + **QR code** (para o celular do jogador escanear) | ⏳ P-23: o link vale antes de iniciar? (proposta: aponta para a sala e mostra "aguardando início") |
+| A3 | **Lista de usuários conectados** | ver quem está na sala agora | ⏳ P-24: identificação = apelido? apelido é único por quiz? |
+| A4 | **Remover / banir usuário** | remover da partida; banir impede novo acesso | ⏳ P-14: ban é por quiz ou global? sobrevive a reinício do servidor? (memória ⇒ provavelmente não) |
+| A5 | **Iniciar / parar o quiz** | controla a partida | ⏳ P-25: "parar" encerra e grava o MD, ou pausa? |
+| A6 | **Visualizador de resultados** | ver resultados da partida | ⏳ P-20b: mostra só a partida em curso (memória) ou também resultados em MD de execuções anteriores? |
+
+## 5. Importar quiz (ação C-08)
+
+| Item | Decisão |
+|---|---|
+| O que é | trazer um arquivo de quiz existente **para o diretório do binário**, passando a aparecer na lista |
+| Formato aceito | `.qqq.yaml` (mesmo schema de §2) |
+
+`⏳ P-17` — a importação é **(a)** upload de arquivo pela UI, **(b)** colar o conteúdo YAML numa
+caixa de texto, ou **(c)** apontar um caminho no disco? (as três cabem em "zero config"; só uma vira
+o contrato)
+Decorência em qualquer caso: D-08 (validação antes de gravar) + não sobrescrever arquivo existente
+sem confirmar.
+
+## 6. Criar novo quiz (ação C-09)
+
+| Item | Decisão |
+|---|---|
+| O que é | criar um quiz do zero pela UI e salvar como **`<nome>.qqq.yaml`** no diretório do binário |
+| Consequência | **existe UI de edição de quiz** → responde parcialmente `P-12`: o YAML **não** é a única forma de criar |
+
+`⏳ P-03` é pré-requisito: sem o schema do YAML não há como desenhar o formulário.
+`⏳ P-26` — o quiz criado começa vazio (1 pergunta em branco) ou vem de um template mínimo?
+
+## 7. Superfície HTTP proposta (a validar — nomes podem mudar)
+
+| Método | Rota | Tela/ação | Auth |
+|---|---|---|---|
+| GET | `/admin?token=…` | lista de quizzes (§3) | token |
+| GET | `/admin/q/{quiz}?token=…` | administração do quiz (§4) | token |
+| POST | `/admin/q/{quiz}/start` · `/stop` | A5 | token |
+| POST | `/admin/q/{quiz}/users/{id}/kick` · `/ban` | A3/A4 | token |
+| GET | `/admin/q/{quiz}/results` | A6 | token |
+| POST | `/admin/import` | §5 | token |
+| POST | `/admin/quizzes` | §6 | token |
+| PUT | `/admin/q/{quiz}` | A1 (grava o YAML) | token |
+| GET | `/q/{quiz}` | entrada do jogador (link/QR de A2) | pública |
+
+> Proposta de forma, não decisão. O que **é** decisão: o painel inteiro atrás do token; a área do
+> jogador é pública.
+
+## 8. Novas pendências abertas
+
+| # | Questão | Impacto |
+|---|---|---|
+| P-14 | ban: por quiz ou global? persiste até reiniciar? | estado em memória |
+| P-15 | token aceito em cookie após a primeira visita, ou sempre na URL? | UX do admin (navegação sem token em cada link) |
+| P-17 | forma da importação: upload / colar YAML / caminho | contrato HTTP |
+| P-19 | varredura do diretório: boot-only ou re-scan | lista sempre atualizada |
+| P-20 | estado vazio do diretório | UX |
+| P-20b | visualizador de resultados lê MD antigos? | escopo de R5 |
+| P-21 | editar quiz com partida em andamento? | consistência |
+| P-22 | backup do `.qqq.yaml` antes de gravar? | segurança do dado do usuário |
+| P-23 | link de compartilhamento antes de iniciar a partida | UX do jogador |
+| P-24 | identificação/unicidade do jogador | lista de conectados |
+| P-25 | "parar" = encerrar (grava MD) ou pausar | semântica do resultado |
+| P-26 | quiz novo nasce vazio ou de template | UX de criação |

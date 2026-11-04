@@ -46,6 +46,14 @@ na tabela do doc, não preenchida por dedução.
 | C-02 | 2026-11-03 | [visão][escopo][stack] | "plataforma de quiz que seja muito simples de usar em todos os sentidos... requer zero ou quase nada de configuração, tudo em memoria, ou seja, sem banco de dados, o quiz em um arquivo yaml que seja muito simples de editar e o resultado em um arquivo MD apenas para registro e um frontend feito para celular para acessar o quiz." |
 | C-03 | 2026-11-03 | [stack][escopo] | "Todo o projeto precisa ser empacotado em um unico binario." |
 | C-04 | 2026-11-03 | [stack] | "Quero que o codigo do servidor seja escrito em golang e o frontend em vue.js com nuxt.ui para os componentes." |
+| C-05 | 2026-11-03 | [segurança][ux] | "ao iniciar o quaquaquiz, um link para o painel de administração precisa ser jogado no output para poder acessa-lo. um token randomico precisa ser gerado toda vez que o projeto é iniciado. no link do admin, precisa ter o token na querystring para poder autenticar. esse é o nivel maximo de segurança que vamos ter para o painel de administração." |
+| C-06 | 2026-11-03 | [escopo][dados] | "visualizar todos os quiz disponiveis para rodar com a opção de entrar na administração de um quiz em específico. (buscar no mesmo diretorio do binario todos os arquivos como padrao `<algum nome>.qqq.yaml`)" |
+| C-07 | 2026-11-03 | [escopo][ux] | "na tela de administração de um quiz, poderemos editar o quiz, compartilhar quiz (link, qr code), lista de usuarios conectados (opção de remover/banir um usuario), iniciar ou parar um quiz e um visualizador de resultados." |
+| C-08 | 2026-11-03 | [escopo] | "importar um arquivo de quiz novo." |
+| C-09 | 2026-11-03 | [escopo] | "Criar um novo quiz." |
+
+> C-05…C-09 estão detalhados (com decorrências e pendências) em
+> [`17-server-and-admin.md`](17-server-and-admin.md).
 
 > C-02 desdobrado em R1…R6 e C-03 em R7 em [`16-project-constraints.md`](16-project-constraints.md) §1.
 

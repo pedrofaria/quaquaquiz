@@ -68,15 +68,16 @@ usuários, migrações e relatórios históricos *não têm onde existir* neste 
 | # | Pergunta | Por que importa |
 |---|---|---|
 | ~~P-01~~ | ~~Linguagem do binário~~ | **RESOLVIDA (C-04): Go no servidor, Vue.js + Nuxt UI no frontend** |
-| P-02 | Como o binário acha o YAML: argumento, env, `quiz.yaml` ao lado? | R2 diz "zero config" — o default importa |
+| ~~P-02~~ | ~~Como o binário acha o YAML~~ | **RESOLVIDA (C-06): varre o diretório do binário por `*.qqq.yaml`** — vários quizzes coexistem |
 | P-03 | Formato exato do YAML (campos, obrigatoriedade, tempo/pontos) | é o coração de R4 |
 | P-04 | Formato exato do MD de resultado (cabeçalho, tabela, um arquivo por sessão ou um só?) | R5 |
 | P-05 | Existe conceito de "sala"/partida múltipla, ou é um quiz por vez? | decide se há estado concorrente |
 | P-06 | Precisa de tempo real (placar ao vivo) ou é resposta individual sem placar? | decide WS/SSE/polling ou nada |
-| P-07 | Um YAML por vez ou lista de quizzes? | define rotas |
+| ~~P-07~~ | ~~Um YAML por vez ou lista de quizzes~~ | **RESOLVIDA (C-06): lista de quizzes** (N arquivos no diretório) |
 | P-08 | Onde o MD é gravado (cwd? ao lado do YAML? flag?) | R5 + permissões |
-| P-09 | Alguém precisa de login/host, ou todo mundo é jogador anônimo? | R1/R2 empurram para "sem login" |
+| ~~P-09~~ | ~~Alguém precisa de login/host~~ | **RESOLVIDA (C-05): sem contas. Admin = token randômico por boot, na querystring do link impresso no terminal. Jogador = anônimo** |
 | P-10 | Imagens nas perguntas? (afeta "simples de editar" e o embed) | ⏳ |
 | P-11 | O binário deve **gerar** um `quiz.yaml` de exemplo no primeiro run? | R1/R2 |
-| P-12 | Interface para criar/editar o quiz: só o YAML, ou também uma UI de edição? | R4 diz YAML; R6 fala em "acessar o quiz" |
+| P-12 | Interface para criar/editar o quiz | **PARCIAL (C-07/C-09): existe UI de edição e de criação** (que grava o `.qqq.yaml`). O YAML continua editável à mão |
 | P-13 | Forma do frontend: Nuxt em modo SPA (`ssr:false`) ou Vue puro? | **Nuxt UI é módulo do Nuxt** — ver `02-architecture.md` §4 |
+| P-14…P-26 | Ban, token em cookie, importação, re-scan, edição com partida rodando, QR, unicidade de apelido, semântica de "parar", template de quiz novo | tabela completa em [`17-server-and-admin.md`](17-server-and-admin.md) §8 |
