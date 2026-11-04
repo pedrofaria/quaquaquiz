@@ -58,6 +58,9 @@ na tabela do doc, não preenchida por dedução.
 | C-14 | 2026-11-03 | [ux] | P-40 → dono respondeu "não entendi"; pergunta **reformulada e em aberto**. |
 | C-15 | 2026-11-03 | [ux] | P-40 → "aparece na tela": o id/código do quiz é exibido na tela (além de estar no link/QR). |
 | C-16 | 2026-11-03 | [stack] | "quando inicia o servidor, precisa testar se a porta 80 esta disponivel. se nao estiver, tenta a 8000, se nao tiver tenta a 8001 e por ai vai." → `17` §1.1 |
+| C-17 | 2026-11-03 | [stack] | P-45 → **"precisa ser o 0.0.0.0 sempre"** (bind em todas as interfaces). |
+| C-18 | 2026-11-03 | [stack] | P-44 → varredura até **8999**. |
+| C-19 | 2026-11-03 | [stack][ux] | P-46 → **sim**, existe flag para forçar porta. |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).

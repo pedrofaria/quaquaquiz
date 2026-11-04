@@ -33,11 +33,14 @@
 
 ### 1.1 Escolha da porta (C-16)
 
-| Item | Decisão |
-|---|---|
-| Ordem de tentativa | **80** → se indisponível → **8000** → **8001** → **8002** → … (incrementando) |
-| Critério de "indisponível" | a tentativa de **bind** falhar (porta em uso **ou** sem permissão) |
-| Porta usada | é a que aparece em **todos** os links impressos e nos QR/link de compartilhamento |
+| Item | Decisão | Origem |
+|---|---|---|
+| Ordem de tentativa | **80** → se indisponível → **8000** → **8001** → … → **8999** | C-16 + C-18 (P-44) |
+| Teto da varredura | **8999** (inclusive). Esgotou ⇒ falhar o boot com mensagem clara (`nenhuma porta livre entre 8000 e 8999`) | C-18 (P-44) |
+| Critério de "indisponível" | a tentativa de **bind** falhar (porta em uso **ou** sem permissão) | C-16 |
+| Endereço de bind | **`0.0.0.0` sempre** — aceita acesso de outros dispositivos na rede | C-17 (P-45) |
+| Porta usada | é a que aparece em **todos** os links impressos e no QR/link de compartilhamento | C-16 |
+| Forçar porta | **existe flag** (`-port`): pula a varredura e usa a porta indicada | C-19 (P-46) |
 
 **Decorências:**
 
@@ -49,14 +52,15 @@
 | D-19 | No Windows, porta 80 é frequentemente ocupada por IIS/`http.sys`; o fallback é o caminho normal, não a exceção |
 | D-20 | O boot deve **imprimir a porta escolhida** de forma explícita (ex.: `porta 8000 (80 ocupada)`), para o humano entender por que não é 80 |
 
-`⏳ P-44` — até onde varrer? (sem limite pode virar loop longo; proposta: 8000…8099 e então
-`8001`… sem teto é arriscado) · `⏳ P-45` — bind em `0.0.0.0` (aceita celular na rede) ou `127.0.0.1`
-(só a máquina)? · `⏳ P-46` — existe flag/env para forçar uma porta? ("zero config" sugere nenhuma, mas
-uma flag opcional não quebra a regra)
+| # | Decorência |
+|---|---|
+| D-21 | Como o bind é `0.0.0.0`, o link impresso usa o **IP da LAN** (ex.: `http://192.168.1.10:8000/admin?token=…`), nunca `localhost` — decorrência direta de C-17, sem a qual o celular não alcança o servidor. Se houver mais de uma interface, imprimir a principal (e, se barato, listar as demais) |
+| D-22 | A varredura tem **teto** (8999): implementar como laço limitado, com erro final explícito — nunca laço infinito |
+| D-23 | `-port` é **opcional** e não quebra "zero config": sem a flag, o comportamento é o automático de cima |
+| D-24 | A porta escolhida precisa ser conhecida por quem gera o QR (o QR nasce com a porta real, não com a 80 fixa) |
 
-> **Necessidade que aparece junto (a confirmar em P-45):** para o celular acessar, o link impresso
-> precisa usar o **IP da LAN**, não `localhost`. Sem isso, o "frontend para celular" não funciona fora
-> da própria máquina.
+`⏳ P-47` — se a porta forçada por `-port` estiver **ocupada**: falhar o boot (explícito) ou cair na
+varredura automática? · `⏳ P-48` — formato da flag: `-port 9000`, `--port=9000` ou env `QQ_PORT`?
 
 ## 2. Descoberta de quizzes
 
@@ -167,6 +171,8 @@ sem confirmar.
 | P-26 | quiz novo nasce vazio ou de template | UX de criação |
 | P-42 | A entrada por código é a **raiz** (`/`) ou uma tela separada? Erro de código inexistente: mensagem inline ou tela dedicada? | UX do jogador (celular) |
 | P-43 | Onde o código aparece na tela: só no painel de admin/compartilhamento, ou também numa tela "projetor" com fonte grande para o telão? | ⏳ o dono disse "aparece na tela"; falta dizer **qual** tela |
-| P-44 | Limite da varredura de portas (8000…N) e o que fazer se todas falharem | boot |
-| P-45 | Bind em `0.0.0.0` (celular na mesma rede) ou `127.0.0.1` (só local)? | sem LAN o produto mobile não funciona |
-| P-46 | Flag/env para forçar porta | conveniência sem quebrar "zero config" |
+| ~~P-44~~ | ~~limite da varredura~~ | **RESOLVIDA (C-18): até 8999; esgotou ⇒ erro no boot** |
+| ~~P-45~~ | ~~bind `0.0.0.0` ou `127.0.0.1`~~ | **RESOLVIDA (C-17): `0.0.0.0` sempre** ⇒ links com IP da LAN (D-21) |
+| ~~P-46~~ | ~~flag para forçar porta~~ | **RESOLVIDA (C-19): sim, existe** |
+| P-47 | Porta forçada ocupada: falhar ou cair na varredura? | comportamento do `-port` |
+| P-48 | Forma da flag (`-port 9000` / `--port=9000` / env) | contrato de CLI |
