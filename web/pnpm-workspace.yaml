@@ -1,0 +1,10 @@
+allowBuilds:
+  esbuild: true
+  vue-demi: true
+# pnpm 12 requires declaring which dependencies may run install scripts.
+# Without this, install fails with ERR_PNPM_IGNORED_BUILDS (esbuild must fetch
+# its native binary; vue-demi runs a harmless postinstall).
+onlyBuiltDependencies:
+  - esbuild
+  - vue-demi
+  - "@parcel/watcher"

@@ -1,5 +1,5 @@
-# Fixture de referência — exemplo literal dado pelo dono do produto (C-10, 2026-11-03).
-# Usado nos testes de parse/validação. NÃO EDITAR sem atualizar specs/18-quiz-yaml-format.md.
+# Reference fixture — literal example provided by the product owner (C-10, 2026-11-03).
+# Used by parse/validation tests. DO NOT EDIT without updating specs/18-quiz-yaml-format.md.
 name: Nome do quiz
 config:
   randomizeQuestions: true

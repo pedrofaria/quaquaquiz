@@ -1,0 +1,29 @@
+{
+  "name": "quaquaquiz-web",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "prettier --check --no-error-on-unmatched-pattern \"src/**/*.{ts,vue,css}\" \"*.{ts,json}\"",
+    "format": "prettier --write \"src/**/*.{ts,vue,css}\" \"*.{ts,json}\"",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@nuxt/ui": "^4.0.0",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "prettier": "^3.4.2",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.7.3",
+    "vite": "^7.0.0",
+    "vitest": "^3.0.0",
+    "vue-tsc": "^2.2.0"
+  }
+}

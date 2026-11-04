@@ -67,6 +67,10 @@ Docs `00`–`15` marcados **SUPERADO** e tudo em `specs/archive/` são o draft a
     ideia no backlog do `13`.
 11. **Nunca commite vermelho.** `make verify` verde antes de cada commit.
 12. **Uma milestone por vez.** Não comece M(n+1) com M(n) aberta.
+13. **Idioma do código: inglês.** Comentários, nomes de identificadores, mensagens de log, chaves de
+    erro (`code`) e mensagens internas são em **inglês**. **Texto de UI** (o que o jogador e o admin
+    leem) e **documentação em `specs/`** são em **pt-BR**. Não misture: `// verify port` ✅,
+    `// verifica a porta` ❌, `"Código não encontrado."` ✅ (é UI).
 
 ## 4. Loop de trabalho
 
