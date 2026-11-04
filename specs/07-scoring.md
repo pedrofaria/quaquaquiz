@@ -1,5 +1,9 @@
 # 07 — Pontuação (scoring)
 
+> ⚠️ **Nota do pivot (C-10):** o schema do `.qqq.yaml` **não tem campo de pontos por pergunta**, então
+> `basePoints` é constante hoje (valor a definir em **P-30**). A fórmula da §2 continua válida; o que
+> muda é de onde vem `basePoints`.
+
 > **Implementação obrigatória:** função pura em `packages/shared/src/scoring/index.ts`.
 > **Referência executável (verificada):** [`reference/scoring.reference.ts`](reference/scoring.reference.ts)
 > + `node specs/reference/verify.ts` — copie na M0 e cubra com os testes da §4.

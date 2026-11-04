@@ -51,9 +51,12 @@ na tabela do doc, não preenchida por dedução.
 | C-07 | 2026-11-03 | [escopo][ux] | "na tela de administração de um quiz, poderemos editar o quiz, compartilhar quiz (link, qr code), lista de usuarios conectados (opção de remover/banir um usuario), iniciar ou parar um quiz e um visualizador de resultados." |
 | C-08 | 2026-11-03 | [escopo] | "importar um arquivo de quiz novo." |
 | C-09 | 2026-11-03 | [escopo] | "Criar um novo quiz." |
+| C-10 | 2026-11-03 | [dados][escopo] | Exemplo de `.qqq.yaml` (name, config{randomizeQuestions, randomizeChoices, showLeaderboard, allowLateJoin, speedScoring, questionTime}, questions[{prompt, correct, choices}]) + "Obviamente ainda não sei todas as possiveis configurações. falaremos disso depois." |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).
+> C-10 está decodificado em [`18-quiz-yaml-format.md`](18-quiz-yaml-format.md), com a fixture
+> literal em `specs/reference/quiz.sample.qqq.yaml`.
 
 > C-02 desdobrado em R1…R6 e C-03 em R7 em [`16-project-constraints.md`](16-project-constraints.md) §1.
 
