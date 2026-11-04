@@ -82,6 +82,7 @@
 | Timestamp | **fuso local da máquina** (`YYYYMMDD-HHIISS`), não UTC | C-24 (P-50) |
 | Momento da escrita | **ao finalizar** — seja automático (última pergunta + placar) ou manual (admin encerra antes) | C-22, C-28 |
 | Partida encerrada no meio | **grava o parcial** (perguntas pendentes aparecem como não respondidas) | C-25 (P-51) |
+| Marca de parcial | **no nome do arquivo**: sufixo **`-PARCIAL`** antes da extensão — `results/historia-do-brasil.qqq.20261103-221500-PARCIAL.md`. Partida completa **não** leva sufixo | C-29 (P-55) |
 | Nova partida do mesmo quiz | gera **outro arquivo** (timestamp diferente) | C-26 (P-52) |
 | Conteúdo | ⏳ **P-04** — ainda não definido (tabela? cabeçalho? por pergunta?) | — |
 
@@ -93,7 +94,10 @@
 | D-35 | Verificar/criar `results/` na hora de gravar (ou no boot), com erro claro se não houver permissão de escrita |
 | D-36 | `YYYYMMDD-HHIISS` usa o **fuso local da máquina** salvo decisão contrária (P-50) — o nome existe para o humano reconhecer a sessão |
 | D-37 | Nome de arquivo repetido (duas partidas no mesmo segundo) não pode sobrescrever: sufixo `-2`, `-3`… |
-| D-38 | O resultado **precisa indicar se é completo ou parcial** (partida interrompida) — sem isso, um parcial é indistinguível de um quiz que ninguém respondeu |
+| D-38 | O resultado **precisa indicar se é completo ou parcial** — o sinal canônico é o **sufixo `-PARCIAL` no nome** (C-29); sem isso, um parcial é indistinguível de um quiz que ninguém respondeu |
+| D-43 | Nome canônico dos dois casos: completo `…QQQ.YYYYMMDD-HHIISS.md` · parcial `…QQQ.YYYYMMDD-HHIISS-PARCIAL.md`. Um teste de nome (ou um `glob`) precisa conseguir separar os dois |
+| D-44 | O sufixo `-PARCIAL` fica **antes** de `.md` (nunca depois) — senão vira extensão e o arquivo deixa de ser Markdown |
+| D-45 | Regra de desambiguação de nome repetido (D-37) aplica-se **depois** do sufixo: `…-PARCIAL-2.md`, nunca `…-2-PARCIAL.md` |
 | D-39 | Estado por quiz ⇒ mapa concorrente com **mutex**; nunca uma variável global "quiz atual" (dois quizzes podem rodar juntos) |
 | D-40 | O placar/contadores são **por quiz**; nenhum handler pode assumir "o quiz em andamento" |
 | D-41 | Reabilitar após finalizar cria estado novo limpo (jogadores, respostas, placar) — nenhum resíduo da partida anterior, exceto o arquivo em disco |
@@ -110,4 +114,4 @@
 | ~~P-52~~ | ~~reabilitar após finalizar~~ | **RESOLVIDA (C-26): sim, pode rodar de novo com novo arquivo** |
 | ~~P-53~~ | ~~vários quizzes ao mesmo tempo~~ | **RESOLVIDA (C-27): pode acontecer** ⇒ estado por quiz (D-39/D-40) |
 | ~~P-54~~ | ~~quem finaliza~~ | **RESOLVIDA (C-28): os dois — automático no fim e manual a qualquer momento** |
-| **P-55** | O "parcial" se distingue **pelo conteúdo** do MD (uma linha "partida interrompida") ou também **pelo nome** do arquivo (ex.: `…-PARCIAL.md`)? | leitura do arquivo meses depois |
+| ~~P-55~~ | ~~onde marcar o parcial~~ | **RESOLVIDA (C-29): no nome do arquivo, sufixo `-PARCIAL`** |

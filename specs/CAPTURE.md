@@ -70,6 +70,7 @@ na tabela do doc, não preenchida por dedução.
 | C-26 | 2026-11-03 | [escopo] | P-52 → quiz pode ser **reabilitado e rodar de novo** (novo arquivo). |
 | C-27 | 2026-11-03 | [escopo] | P-53 → vários quizzes podem rodar **ao mesmo tempo** ("acho difícil de acontecer, mas pode sim"). |
 | C-28 | 2026-11-03 | [escopo] | P-54 → finalização **automática e manual**, as duas possíveis. |
+| C-29 | 2026-11-03 | [dados] | P-55 → a marca de parcial vai **no nome do arquivo** (`…-PARCIAL.md`). |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).
