@@ -64,6 +64,12 @@ na tabela do doc, não preenchida por dedução.
 | C-20 | 2026-11-03 | [stack] | P-47 → porta forçada ocupada **falha** (não cai na varredura). |
 | C-21 | 2026-11-03 | [stack] | P-48 → forma da flag: **`-p 80` ou `--port=80`**. |
 | C-22 | 2026-11-03 | [escopo][ux] | Fluxo do admin: boot → painel → importar/criar/visualizar → revisar → **habilitar** (quiz desabilitado não é acessível nem sabendo o id) → jogadores online → **iniciar** → prévia do placar → ao fim: finaliza, desabilita e grava `results/<nome do quiz>.qqq.YYYYMMDD-HHIISS.md`. Detalhado em [`19-quiz-lifecycle.md`](19-quiz-lifecycle.md). |
+| C-23 | 2026-11-03 | [dados] | P-49 → `<nome do quiz>` = **nome do arquivo** (sem `.qqq.yaml`). |
+| C-24 | 2026-11-03 | [dados] | P-50 → timestamp em **fuso local**. |
+| C-25 | 2026-11-03 | [escopo] | P-51 → encerrar no meio **grava o parcial**. |
+| C-26 | 2026-11-03 | [escopo] | P-52 → quiz pode ser **reabilitado e rodar de novo** (novo arquivo). |
+| C-27 | 2026-11-03 | [escopo] | P-53 → vários quizzes podem rodar **ao mesmo tempo** ("acho difícil de acontecer, mas pode sim"). |
+| C-28 | 2026-11-03 | [escopo] | P-54 → finalização **automática e manual**, as duas possíveis. |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).
