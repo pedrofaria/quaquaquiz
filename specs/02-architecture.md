@@ -83,21 +83,18 @@ frontend/          (Vue)
 
 ## 6. Ainda não decidido — não invente
 
-| ⏳ | Questão | Onde |
+**Nada mais está aberto aqui.** As decisões de arquitetura estão fechadas (Go, Vue/Nuxt UI, embed,
+porta, descoberta, ciclo de vida, fluxo do jogador, resultado em MD). O que falta são escolhas de
+detalhe, todas concentradas em [`21-v0-decisions.md`](21-v0-decisions.md).
+
+Escolhas de biblioteca que ainda vou registrar como ADR quando o primeiro código existir:
+
+| ⏳ | Questão | Default que vou adotar se não houver objeção |
 |---|---|---|
-| ~~P-01~~ | ~~linguagem do servidor~~ | **resolvida: Go** (C-04) |
-| ~~P-02~~ | ~~como achar o YAML~~ | **resolvida: varre o diretório do binário por `*.qqq.yaml`** (C-06) |
-| ~~P-07~~ | ~~lista de quizzes~~ | **resolvida: vários quizzes coexistindo** (C-06) |
-| ~~P-09~~ | ~~login/admin~~ | **resolvida: sem contas; admin = token por boot na querystring** (C-05) |
-| P-03 | schema exato do YAML | 16 §5 |
-| P-04 | formato exato do MD de resultado | 16 §5 |
-| P-05 | uma partida por quiz ao mesmo tempo? (vários quizzes rodando juntos?) | 16 §5 |
-| P-06 | tempo real (lista de conectados/placar) → WS, SSE ou polling? | 16 §5 |
-| P-08 | onde o MD é gravado | 16 §5 |
-| P-13 | forma do frontend (Nuxt SPA vs Vue puro) | §4 acima |
-| P-14…P-26 | ban, token em cookie, importação, re-scan do diretório, edição com partida rodando… | [`17-server-and-admin.md`](17-server-and-admin.md) §8 |
-| — | roteador HTTP (`net/http` do Go 1.22+, Chi, Echo…) | a decidir junto com P-06 |
-| — | biblioteca YAML em Go (`gopkg.in/yaml.v3` vs outra) | a decidir junto com P-03 |
+| — | roteador HTTP | **`net/http`** com o roteador por padrão de método do Go 1.22+ (sem framework) |
+| — | YAML | **`gopkg.in/yaml.v3`** (única dependência de terceiro do servidor) |
+| — | WebSocket | **`nhooyr.io/websocket`** (ou `gorilla/websocket` se o primeiro falhar no build) |
+| — | QR code no servidor | gerado no **frontend** (`qrcode` npm) — o servidor não precisa saber desenhar QR |
 
 ## 7. Superfície de URLs e administração
 
