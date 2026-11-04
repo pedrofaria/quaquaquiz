@@ -26,8 +26,8 @@ POST /api/admin/quizzes/{id}/disable     desabilita (enabled → loaded)
 POST /api/admin/quizzes/{id}/start       inicia (enabled → running)
 POST /api/admin/quizzes/{id}/stop        finaliza (running → finished, grava resultado)
 GET  /api/admin/quizzes/{id}/participants       conectados + estado
-POST /api/admin/quizzes/{id}/participants/{pid}/kick
-POST /api/admin/quizzes/{id}/participants/{pid}/ban
+POST /api/admin/quizzes/{id}/participants/{participantId}/kick
+POST /api/admin/quizzes/{id}/participants/{participantId}/ban
 GET  /api/admin/quizzes/{id}/results    prévia/placar (memória)
 POST /api/admin/import                  upload de `.qqq.yaml`
 ```
@@ -129,8 +129,8 @@ nunca sobrescreve arquivo existente (nesse caso `409 INVALID_STATE` com `detail`
 | `POST …/{id}/start` | `enabled → running` | `409 NO_PLAYERS` se 0 conectados |
 | `POST …/{id}/stop` | `running → finished` **+ grava o resultado** | `200` com `{"resultFile":"results/…md"}` |
 | `GET …/{id}/participants` | `{ "items":[{"id","name","connected","state","score"}] }` | — |
-| `POST …/{id}/participants/{pid}/kick` | desconecta | `404` |
-| `POST …/{id}/participants/{pid}/ban` | desconecta + impede reentrada neste quiz (V-03) | `404` |
+| `POST …/{id}/participants/{participantId}/kick` | desconecta | `404` |
+| `POST …/{id}/participants/{participantId}/ban` | desconecta + impede reentrada neste quiz (V-03) | `404` |
 | `GET …/{id}/results` | placar ao vivo (top + todos) | — |
 
 `stop` é **idempotente** (D-42): chamar duas vezes devolve o mesmo `resultFile`, sem sobrescrever.
