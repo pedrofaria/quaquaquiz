@@ -15,7 +15,7 @@ Regras:
 
 ## M0 — Fundação do repositório (bloqueia tudo)
 
-**Entrega:** monorepo pnpm funcionando, com os comandos de `AGENT.md` §5 existindo e `pnpm verify`
+**Entrega:** monorepo pnpm funcionando, com os comandos de `AGENTS.md` §5 existindo e `pnpm verify`
 verde num repo praticamente vazio.
 
 Escopo:

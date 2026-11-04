@@ -15,7 +15,7 @@ pnpm verify
 pnpm test:e2e
 ```
 
-## Checklist (AGENT.md §6 — Definição de Pronto)
+## Checklist (AGENTS.md §6 — Definição de Pronto)
 
 - [ ] Teste automatizado que falharia se a funcionalidade fosse removida
 - [ ] Fluxo exercitado ponta a ponta (e2e ou roteiro manual no Log do PROGRESS.md)

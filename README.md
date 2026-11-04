@@ -5,8 +5,8 @@ Plataforma de quiz **all-in-one**, single-tenant e self-hosted: crie quizzes, ro
 **assíncronos** por link — com placar em tempo real, relatórios e exportação CSV.
 
 > Este repositório é **spec-driven**: a implementação é feita por um agente de IA seguindo
-> [`AGENT.md`](./AGENT.md) e a especificação completa em [`specs/`](./specs/INDEX.md).
-> Comece por `AGENT.md`.
+> [`AGENTS.md`](./AGENTS.md) e a especificação completa em [`specs/`](./specs/INDEX.md).
+> Comece por `AGENTS.md`.
 
 ## Status
 
@@ -26,7 +26,7 @@ Veja [`specs/13-roadmap.md`](./specs/13-roadmap.md) e [`specs/PROGRESS.md`](./sp
 
 ## Documentos
 
-- [`AGENT.md`](./AGENT.md) — contrato de execução para o agente implementador
+- [`AGENTS.md`](./AGENTS.md) — contrato de execução para o agente implementador
 - [`specs/INDEX.md`](./specs/INDEX.md) — índice completo da especificação
 - [`IDEA.md`](./IDEA.md) — a ideia original, em uma linha
 

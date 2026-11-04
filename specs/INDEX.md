@@ -1,6 +1,6 @@
 # specs/ — Índice da especificação
 
-Esta pasta é a **fonte da verdade** do quaquaquiz. `AGENT.md` na raiz é o contrato de execução;
+Esta pasta é a **fonte da verdade** do quaquaquiz. `AGENTS.md` na raiz é o contrato de execução;
 aqui está o conteúdo. Numeração = ordem de leitura sugerida.
 
 ## Mapa "pergunta → documento"

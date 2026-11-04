@@ -32,4 +32,4 @@ Vocabulário canônico. Use estes termos em código, UI e commits — não inven
 | **`qq_csrf`** | Cookie + header de double-submit CSRF. | — |
 | **Fora do MVP** | Explicitamente não implementado; ver backlog em `specs/01` §6. | Bug |
 | **Milestone (M0…M9)** | Unidade de entrega do roadmap com critério de aceite. | Sprint/ciclo |
-| **DoD** | Definition of Done — checklist de `AGENT.md` §6. | — |
+| **DoD** | Definition of Done — checklist de `AGENTS.md` §6. | — |
