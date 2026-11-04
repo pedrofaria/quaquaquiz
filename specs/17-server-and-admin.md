@@ -31,6 +31,33 @@
 > e no `Referer`. As decorências acima reduzem o dano; a decisão de segurança (escopo LAN/uso próprio)
 > é do dono do produto, registrada aqui para que não seja "descoberta" depois.
 
+### 1.1 Escolha da porta (C-16)
+
+| Item | Decisão |
+|---|---|
+| Ordem de tentativa | **80** → se indisponível → **8000** → **8001** → **8002** → … (incrementando) |
+| Critério de "indisponível" | a tentativa de **bind** falhar (porta em uso **ou** sem permissão) |
+| Porta usada | é a que aparece em **todos** os links impressos e nos QR/link de compartilhamento |
+
+**Decorências:**
+
+| # | Decorência |
+|---|---|
+| D-16 | **Tentar bind e reagir ao erro** — nunca "testar se está livre e depois fazer bind" (TOCTOU: entre o teste e o bind alguém pode tomar a porta) |
+| D-17 | Erro de **permissão** (porta 80 sem root/capability em Linux/macOS) conta como indisponível ⇒ cai para 8000. Não falhar o boot por isso |
+| D-18 | A **porta efetiva** precisa entrar no link do admin impresso, no link de compartilhamento e no QR — jamais imprimir `:80` fixo |
+| D-19 | No Windows, porta 80 é frequentemente ocupada por IIS/`http.sys`; o fallback é o caminho normal, não a exceção |
+| D-20 | O boot deve **imprimir a porta escolhida** de forma explícita (ex.: `porta 8000 (80 ocupada)`), para o humano entender por que não é 80 |
+
+`⏳ P-44` — até onde varrer? (sem limite pode virar loop longo; proposta: 8000…8099 e então
+`8001`… sem teto é arriscado) · `⏳ P-45` — bind em `0.0.0.0` (aceita celular na rede) ou `127.0.0.1`
+(só a máquina)? · `⏳ P-46` — existe flag/env para forçar uma porta? ("zero config" sugere nenhuma, mas
+uma flag opcional não quebra a regra)
+
+> **Necessidade que aparece junto (a confirmar em P-45):** para o celular acessar, o link impresso
+> precisa usar o **IP da LAN**, não `localhost`. Sem isso, o "frontend para celular" não funciona fora
+> da própria máquina.
+
 ## 2. Descoberta de quizzes
 
 | Item | Decisão |
@@ -140,3 +167,6 @@ sem confirmar.
 | P-26 | quiz novo nasce vazio ou de template | UX de criação |
 | P-42 | A entrada por código é a **raiz** (`/`) ou uma tela separada? Erro de código inexistente: mensagem inline ou tela dedicada? | UX do jogador (celular) |
 | P-43 | Onde o código aparece na tela: só no painel de admin/compartilhamento, ou também numa tela "projetor" com fonte grande para o telão? | ⏳ o dono disse "aparece na tela"; falta dizer **qual** tela |
+| P-44 | Limite da varredura de portas (8000…N) e o que fazer se todas falharem | boot |
+| P-45 | Bind em `0.0.0.0` (celular na mesma rede) ou `127.0.0.1` (só local)? | sem LAN o produto mobile não funciona |
+| P-46 | Flag/env para forçar porta | conveniência sem quebrar "zero config" |

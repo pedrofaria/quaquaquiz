@@ -57,6 +57,7 @@ na tabela do doc, não preenchida por dedução.
 | C-13 | 2026-11-03 | [dados][ux] | P-38 → **sim**, o id substitui o nome do arquivo na URL · P-39 → faixa **1000–9999**. |
 | C-14 | 2026-11-03 | [ux] | P-40 → dono respondeu "não entendi"; pergunta **reformulada e em aberto**. |
 | C-15 | 2026-11-03 | [ux] | P-40 → "aparece na tela": o id/código do quiz é exibido na tela (além de estar no link/QR). |
+| C-16 | 2026-11-03 | [stack] | "quando inicia o servidor, precisa testar se a porta 80 esta disponivel. se nao estiver, tenta a 8000, se nao tiver tenta a 8001 e por ai vai." → `17` §1.1 |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).
