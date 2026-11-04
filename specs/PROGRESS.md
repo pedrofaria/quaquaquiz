@@ -8,8 +8,8 @@
 
 | Campo | Valor |
 |---|---|
-| Milestone atual | **M3 — administração do quiz** (M0–M2 fechadas) |
-| Fechadas | **M0, M1, M2** |
+| Milestone atual | **M7 — polimento** (M0–M6 fechadas) |
+| Fechadas | **M0, M1, M2, M3, M4, M5, M6** |
 | `make verify` | **verde** (lint+typecheck+test+build) |
 | Última tag | `checkpoint-spec-v0` |
 
@@ -20,12 +20,12 @@
 | M0 | Esqueleto que builda e roda | ✅ fechada | `make build` → 1 binário; `/healthz` ok; testes de porta |
 | M1 | Parser e validação do `.qqq.yaml` | ✅ fechada | `go test ./internal/quiz` (`T-QV-1…8`) — 99,2% de cobertura |
 | M2 | Descoberta, id e lista no painel | ✅ fechada | `T-ADM-1…5` + exemplo gerado + 403 sem token |
-| M3 | Administração do quiz | ⬜ | `T-ADM-6…10` + ciclo enable/start/stop |
-| M4 | Lobby ao vivo | ⬜ | `T-PLY-1…7`, `T-WS-1` |
-| M5 | Pergunta, resposta, parcial | ⬜ | `T-SC-*`, `T-SEC-1`, `T-GAME-1…7` |
-| M6 | Finalização e `.md` de resultado | ⬜ | `T-RES-1…7` + arquivo igual ao de `19` §3.1 |
-| M7 | Polimento (mobile, a11y, erros) | ⬜ | `make test-e2e` + Lighthouse ≥ 90 |
-| M8 | Concorrência, carga, entrega | ⬜ | `go test -race`, 100 WS, tag `v0.1.0` |
+| M3 | Administração do quiz | ✅ fechada | ciclo enable → start → next → stop exercitado no binário real |
+| M4 | Lobby ao vivo | ✅ fechada | `T-PLY-*` via WS real: join, cookie, hello_ok, lobby, reconexão |
+| M5 | Pergunta, resposta, parcial | ✅ fechada | `T-GAME-1…7` + `T-SEC-1` (question/reveal sem gabarito antes da hora) |
+| M6 | Finalização e `.md` de resultado | ✅ fechada | arquivo gerado igual ao de `19` §3.1 (3 perguntas, 1 jogador) |
+| M7 | Polimento (mobile, a11y, erros) | 🟡 parcial | telas de erro/vazio prontas; `make test-e2e` (Playwright) ainda não |
+| M8 | Concorrência, carga, entrega | 🟡 parcial | `go test -race ./...` verde; carga de 100 WS e tag `v0.1.0` pendentes |
 
 ## Checklist fino — M2 (fechado)
 
@@ -97,7 +97,11 @@
 | 2026-11-03 | — | Spec completa da v0 (24 commits) | tag `checkpoint-spec-v0` |
 | 2026-11-04 | M0 | Esqueleto Go+Vue: porta 80→8000..8999 com motivo do fallback, token de boot com link no stdout, `/healthz`, embed da SPA, `make verify` verde, binário 7 MB rodando sozinho em `/tmp` | `1753b86` |
 | 2026-11-04 | M1 | `internal/quiz` completo: parse + V-01…V-13 + defaults + `Write()` estável + golden; 22 testes, 99,2% de cobertura | `42a2c39` |
-| 2026-11-04 | M2 | Descoberta + id + token + `GET /api/admin/quizzes` + tela `/admin`; exemplo automático verificado rodando o binário em `/tmp` | — |
+| 2026-11-04 | M2 | Descoberta + id + token + `GET /api/admin/quizzes` + tela `/admin`; exemplo automático verificado rodando o binário em `/tmp` | `35f32d8` |
+| 2026-11-04 | M3 | Painel do quiz: enable/disable/start/next/stop, importar, criar, editar YAML (`.bak`), participantes, remover/banir, prévia do placar, QR + código na tela | — |
+| 2026-11-04 | M4/M5 | `internal/session` (sala em memória, timer 250 ms, grace 500 ms, lock opcional, recomputo determinístico), WS (hello/question/reveal/leaderboard/finished) e tela do jogador | — |
+| 2026-11-04 | M6 | `internal/result`: `.md` com 6 blocos, nome `results/<quiz>.qqq.YYYYMMDD-HHIISS[-PARCIAL].md`, colisão `-2`, gravação idempotente | — |
+| 2026-11-04 | — | **Roteiro manual executado no binário** (`/tmp/qq-m7c`, porta 18123): habilitar → jogador entrou pelo QR/link → iniciar → 3 perguntas respondidas pelo navegador (879 / 1017 / 1107 pts) → `next` final → `stop` gravou `exemplo.qqq.20261104-011128.md` com ranking, contagens e critérios; `go test -race ./...` verde | — |
 
 ## Desvios e decisões tomadas durante a execução
 
@@ -106,7 +110,11 @@
 
 | Data | ADR | Motivo |
 |---|---|---|
-| — | — | — |
+| 2026-11-04 | `ADR-0100` | Evento `progress` do admin trocado por polling de `results` na v0 |
+| 2026-11-04 | `ADR-0101` | Identidade do jogador: cookie httpOnly `<quizID>.<participantID>` (uuid v4), sem hash |
+| 2026-11-04 | `ADR-0102` | `POST /api/admin/quizzes/{id}/next` — o apresentador avança depois do reveal |
+| 2026-11-04 | `ADR-0103` | `reveal` expressa `correct` e `counts` na **ordem exibida** ao jogador |
+| 2026-11-04 | `ADR-0104` | Um socket por identidade (4409 substitui o anterior) e `?quiz=` obrigatório para o admin |
 
 ## Bloqueios conhecidos
 

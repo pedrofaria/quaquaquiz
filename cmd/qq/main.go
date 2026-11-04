@@ -15,6 +15,7 @@ import (
 	"quaquaquiz/internal/admin"
 	"quaquaquiz/internal/config"
 	"quaquaquiz/internal/httpapi"
+	"quaquaquiz/internal/session"
 	"quaquaquiz/web"
 )
 
@@ -65,6 +66,7 @@ func run(args []string) error {
 		Version: version,
 		Token:   token,
 		Store:   store,
+		Hub:     session.NewHub(),
 	})
 
 	srv := &http.Server{

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"quaquaquiz/internal/admin"
+	"quaquaquiz/internal/session"
 )
 
 // HeaderNoStore prevents caching of API responses.
@@ -27,6 +28,13 @@ type Deps struct {
 	Token string
 	// Store holds the scanned quizzes and their state.
 	Store *admin.Store
+	// Hub holds the live rooms (memory only).
+	Hub *session.Hub
+	// sockets is the registry of live connections (one per identity).
+	sockets *registry
+	// results remembers the last report written per quiz, so a repeated stop
+	// never writes a second file (D-42).
+	results *resultLog
 	// Now lets tests freeze the clock.
 	Now func() time.Time
 }
@@ -35,6 +43,12 @@ type Deps struct {
 func Server(d Deps) http.Handler {
 	if d.Now == nil {
 		d.Now = time.Now
+	}
+	if d.sockets == nil {
+		d.sockets = newRegistry()
+	}
+	if d.results == nil {
+		d.results = newResultLog()
 	}
 	mux := http.NewServeMux()
 
@@ -56,7 +70,10 @@ func Server(d Deps) http.Handler {
 
 	if d.Store != nil {
 		d.registerAdmin(mux)
+		d.registerAdminRoutes(mux)
+		d.registerPlayer(mux)
 	}
+	mux.HandleFunc("GET /ws", d.handleWS)
 
 	spa := spaHandler(d.Assets)
 	mux.Handle("/", spa)

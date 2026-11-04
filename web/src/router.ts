@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import Home from "./pages/Home.vue";
 import AdminList from "./pages/AdminList.vue";
 import AdminQuiz from "./pages/AdminQuiz.vue";
+import Player from "./pages/Player.vue";
 
 // Routes follow specs/05 §1: the SPA is served for /, /q/{id} and /admin.
 export const router = createRouter({
@@ -10,6 +11,7 @@ export const router = createRouter({
     { path: "/", name: "home", component: Home },
     { path: "/admin", name: "admin", component: AdminList },
     { path: "/admin/q/:id(\\d+)", name: "admin-quiz", component: AdminQuiz },
+    { path: "/q/:id(\\d+)", name: "player", component: Player },
     { path: "/:pathMatch(.*)*", name: "fallback", component: Home },
   ],
 });

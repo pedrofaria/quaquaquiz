@@ -153,3 +153,53 @@ reentre").
 **Decisão:** `speedFactor ∈ [0.5, 1]` linear no tempo (`specs/07` §2) + streak até +300.
 **Alternativas:** Sem bônus de velocidade (menos emoção); piso de 20% (penaliza conexões lentas).
 **Consequências:** Todos que acertam ganham algo; diferença máxima entre rápido e lento = 2×.
+
+---
+
+## ADR-0100 — Sem evento `progress` na v0; o painel faz polling
+**Status:** Aceito
+**Contexto:** `specs/05` §7.4 previa um evento `progress` (1/s) para o painel saber quantos já
+responderam. Com o placar parcial sendo recomputado no servidor a cada fechamento, o painel precisa
+de muito pouco: quem está na sala e como está o placar.
+**Decisão:** o painel consulta `GET /api/admin/quizzes/{id}/participants` e `.../results` a cada 2 s
+enquanto a tela está aberta. O evento `progress` não é emitido na v0.
+**Alternativas:** emitir `progress` no ticker (mais código e mais frames para 1 número); SSE.
+**Consequências:** uma requisição HTTP por painel aberto a cada 2 s — irrelevante para o uso (1
+apresentador). Se um dia houver placar de projetor em outra máquina, o evento volta.
+
+## ADR-0101 — Identidade do jogador é o cookie `<quizID>.<participantID>`
+**Status:** Aceito
+**Contexto:** `specs/20` §2 pedia sessão em cookie para sobreviver a reload; o draft antigo falava em
+token opaco de 32 bytes com hash em banco — não há banco (R3).
+**Decisão:** cookie `qq_participant`, `HttpOnly`, `SameSite=Lax`, 12 h, valor `<quizID>.<uuidv4>`.
+O UUID é o id do participante na sala; 122 bits aleatórios tornam adivinhação inviável. O servidor
+confere que o participante existe naquela sala.
+**Alternativas:** assinar o cookie (HMAC) — não agrega, já que o valor é aleatório e efêmero.
+**Consequências:** reiniciar o processo invalida o cookie (sala não existe) e o jogador volta para a
+tela de nome — comportamento aceito (P-41).
+
+## ADR-0102 — `POST /api/admin/quizzes/{id}/next`
+**Status:** Aceito
+**Contexto:** `specs/19` diz que o apresentador conduz o ritmo, mas `specs/05` só tinha
+`start`/`stop`. Sem um comando de avanço, a partida trava no reveal.
+**Decisão:** rota `next` abre a próxima pergunta; com a pergunta ainda aberta responde 409
+`QUESTION_OPEN`; depois da última pergunta devolve o quiz como `finished`.
+**Consequências:** o painel ganha o botão “Próxima pergunta”.
+
+## ADR-0103 — `reveal` usa a ordem exibida
+**Status:** Aceito
+**Contexto:** com `randomizeChoices`, o cliente só conhece a ordem que recebeu; mandar o índice
+correto na ordem do arquivo faria o app destacar a alternativa errada.
+**Decisão:** `reveal.correct` e `reveal.counts[]` são expressos na **ordem exibida**; o `.md` de
+resultado continua na ordem do arquivo (é registro do quiz, não da tela).
+**Consequências:** um único lugar traduz índices (sala), e o teste `TestReveal_UsesDisplayOrder`
+guarda a regra.
+
+## ADR-0104 — Um socket por identidade
+**Status:** Aceito
+**Contexto:** duas abas do mesmo jogador, ou o painel aberto duas vezes, duplicavam eventos e
+podiam responder duas vezes.
+**Decisão:** o servidor guarda o socket por identidade (`player:<id>` / `admin:<quizID>`); ao abrir
+um novo, fecha o anterior com código 4409. O painel precisa de `?token=...&quiz=<id>`; o jogador é
+identificado só pelo cookie.
+**Consequências:** abrir o painel em outra aba derruba a primeira — esperado e explícito (`4409`).

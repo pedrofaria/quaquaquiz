@@ -104,11 +104,12 @@ func TestAPINotFoundIsJSON(t *testing.T) {
 	}
 }
 
-func TestWSNotReadyYet(t *testing.T) {
+func TestWS_RequiresUpgrade(t *testing.T) {
+	// A plain GET on /ws is not a WebSocket handshake: the library answers 426.
 	rec := httptest.NewRecorder()
 	newTestServer().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ws", nil))
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("esperava 501 nesta milestone, veio %d", rec.Code)
+	if rec.Code != http.StatusUpgradeRequired {
+		t.Fatalf("esperava 426 (Upgrade Required), veio %d", rec.Code)
 	}
 }
 

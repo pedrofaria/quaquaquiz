@@ -24,6 +24,7 @@ PUT  /api/admin/quizzes/{id}             grava o quiz (grava o .qqq.yaml)
 POST /api/admin/quizzes/{id}/enable      habilita (loaded → enabled)
 POST /api/admin/quizzes/{id}/disable     desabilita (enabled → loaded)
 POST /api/admin/quizzes/{id}/start       inicia (enabled → running)
+POST /api/admin/quizzes/{id}/next        abre a próxima pergunta (ADR-0102)
 POST /api/admin/quizzes/{id}/stop        finaliza (running → finished, grava resultado)
 GET  /api/admin/quizzes/{id}/participants       conectados + estado
 POST /api/admin/quizzes/{id}/participants/{participantId}/kick
@@ -124,6 +125,8 @@ nunca sobrescreve arquivo existente (nesse caso `409 INVALID_STATE` com `detail`
 
 | Rota | Efeito | Erros |
 |---|---|---|
+| `POST …/{id}/next` | pergunta fechada → abre a próxima; depois da última, `finished` | `409 QUESTION_OPEN` se a pergunta atual ainda está aberta | `ADR-0102` |
+| `POST …/{id}/stop` | grava o `.md` e volta o quiz para `loaded` (idempotente: repetir devolve o mesmo `resultFile`) | `500 RESULT_WRITE_FAILED` se não conseguir gravar — o quiz **não** é finalizado |
 | `POST …/{id}/enable` | `loaded → enabled` (jogadores podem entrar) | `409 INVALID_STATE` se não estiver `loaded` |
 | `POST …/{id}/disable` | `enabled → loaded` | `409` se `running` |
 | `POST …/{id}/start` | `enabled → running` | `409 NO_PLAYERS` se 0 conectados |
