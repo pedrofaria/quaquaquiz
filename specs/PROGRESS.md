@@ -8,8 +8,8 @@
 
 | Campo | Valor |
 |---|---|
-| Milestone atual | **M7 — polimento** (M0–M6 fechadas) |
-| Fechadas | **M0, M1, M2, M3, M4, M5, M6** |
+| Milestone atual | **v0.1.0 entregue** (M0–M7 fechadas, M8 fechada com ressalva de carga) |
+| Fechadas | **M0, M1, M2, M3, M4, M5, M6, M7, M8** |
 | `make verify` | **verde** (lint+typecheck+test+build) |
 | Última tag | `checkpoint-spec-v0` |
 
@@ -24,8 +24,8 @@
 | M4 | Lobby ao vivo | ✅ fechada | `T-PLY-*` via WS real: join, cookie, hello_ok, lobby, reconexão |
 | M5 | Pergunta, resposta, parcial | ✅ fechada | `T-GAME-1…7` + `T-SEC-1` (question/reveal sem gabarito antes da hora) |
 | M6 | Finalização e `.md` de resultado | ✅ fechada | arquivo gerado igual ao de `19` §3.1 (3 perguntas, 1 jogador) |
-| M7 | Polimento (mobile, a11y, erros) | 🟡 parcial | telas de erro/vazio prontas; `make test-e2e` (Playwright) ainda não |
-| M8 | Concorrência, carga, entrega | 🟡 parcial | `go test -race ./...` verde; carga de 100 WS e tag `v0.1.0` pendentes |
+| M7 | Polimento (mobile, a11y, erros) | ✅ fechada | `make test-e2e` verde (desktop + Pixel 7); ícone, `theme-color`, `aria-pressed`, telas de erro/vazio. Lighthouse não medido (sem Chromium de auditoria no ambiente) |
+| M8 | Concorrência, carga, entrega | ✅ fechada | `go test -race ./...` verde; `TestLoad_HundredPlayers` (100 sockets, 0,9 s); tag `v0.1.0` |
 
 ## Checklist fino — M2 (fechado)
 
@@ -101,6 +101,7 @@
 | 2026-11-04 | M3 | Painel do quiz: enable/disable/start/next/stop, importar, criar, editar YAML (`.bak`), participantes, remover/banir, prévia do placar, QR + código na tela | — |
 | 2026-11-04 | M4/M5 | `internal/session` (sala em memória, timer 250 ms, grace 500 ms, lock opcional, recomputo determinístico), WS (hello/question/reveal/leaderboard/finished) e tela do jogador | — |
 | 2026-11-04 | M6 | `internal/result`: `.md` com 6 blocos, nome `results/<quiz>.qqq.YYYYMMDD-HHIISS[-PARCIAL].md`, colisão `-2`, gravação idempotente | — |
+| 2026-11-04 | M7/M8 | e2e Playwright (`e2e/`) contra o binário em `:18080`, desktop + mobile, idempotente; carga de 100 jogadores com `-race`; `/next`; ícone do pato; README de uso | — |
 | 2026-11-04 | — | **Roteiro manual executado no binário** (`/tmp/qq-m7c`, porta 18123): habilitar → jogador entrou pelo QR/link → iniciar → 3 perguntas respondidas pelo navegador (879 / 1017 / 1107 pts) → `next` final → `stop` gravou `exemplo.qqq.20261104-011128.md` com ranking, contagens e critérios; `go test -race ./...` verde | — |
 
 ## Desvios e decisões tomadas durante a execução

@@ -373,6 +373,8 @@ onUnmounted(() => {
               : 'border-gray-200 hover:border-gray-300'
           "
           :disabled="locked"
+          :aria-pressed="selected === choice.index"
+          :aria-label="`Alternativa ${String.fromCharCode(65 + choice.index)}: ${choice.text}`"
           @click="choose(choice.index)"
         >
           <span

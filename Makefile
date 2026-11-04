@@ -37,9 +37,21 @@ test:
 	$(GO) test ./...
 	cd web && $(PNPM) test
 
-## test-e2e: Playwright against the binary (M7+)
+## test-e2e: Playwright against the real binary (specs/13 M7)
+E2E_PORT ?= 18080
+E2E_DIR := .e2e-run
+
 test-e2e: build
-	@echo "e2e chega na M7 (specs/13)"
+	@rm -rf $(E2E_DIR) && mkdir -p $(E2E_DIR) && cp bin/quaquaquiz $(E2E_DIR)/
+	@cd $(E2E_DIR) && (./quaquaquiz -p $(E2E_PORT) > boot.log 2>&1 & echo $$! > server.pid)
+	@for i in $$(seq 1 50); do curl -sf http://127.0.0.1:$(E2E_PORT)/healthz >/dev/null && break; sleep 0.2; done
+	@TOKEN=$$(grep -o 'admin?token=[A-Za-z0-9_-]*' $(E2E_DIR)/boot.log | head -1 | cut -d= -f2); \
+		if [ -z "$$TOKEN" ]; then echo "e2e: token não encontrado no boot.log"; kill $$(cat $(E2E_DIR)/server.pid); exit 1; fi; \
+		echo "e2e: binário em :$(E2E_PORT) (token de boot oculto)"; \
+		QQ_BASE_URL=http://127.0.0.1:$(E2E_PORT) QQ_TOKEN=$$TOKEN $(PNPM) -C e2e test; \
+		STATUS=$$?; \
+		kill $$(cat $(E2E_DIR)/server.pid) 2>/dev/null || true; \
+		exit $$STATUS
 
 ## lint: golangci-lint when available, otherwise gofmt + go vet
 lint:

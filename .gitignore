@@ -48,3 +48,8 @@ pnpm-debug.log*
 
 # artefatos de carga
 scripts/load/results/
+
+# e2e run artifacts
+.e2e-run/
+e2e/test-results/
+e2e/playwright-report/

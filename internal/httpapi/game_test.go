@@ -25,6 +25,7 @@ type gameEnv struct {
 	dir     string
 	quizID  int
 	token   string
+	hub     *session.Hub
 }
 
 func newGameEnv(t *testing.T, mutate func(*string)) *gameEnv {
@@ -72,7 +73,9 @@ questions:
 	for _, entry := range store.List() {
 		id = entry.ID
 	}
-	return &gameEnv{server: srv, handler: handler, dir: dir, quizID: id, token: testToken}
+	return &gameEnv{
+		server: srv, handler: handler, dir: dir, quizID: id, token: testToken, hub: hub,
+	}
 }
 
 func (g *gameEnv) close() { g.server.Close() }
