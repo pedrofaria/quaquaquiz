@@ -22,6 +22,22 @@ ainda. Objetivo desta fase: entender *o problema, o público e o formato* — n�
 - Nada de "eu acho que você quis dizer" — a captura é literal, com minhas perguntas de
   esclarecimento separadas em `Perguntas em aberto`.
 
+## Modo de trabalho (acordado com o dono do produto)
+
+**Incremental, mensagem por mensagem.** A cada fala do dono:
+
+1. Registro literal em `CAPTURE` com `C-nn` + tag.
+2. Se o assunto já estiver concreto o suficiente, **atualizo/crio o doc numerado correspondente no
+   mesmo turno** (não espero "consolidar tudo").
+3. Se o assunto é novo e não cabe em nenhum doc `00..15`, **crio um doc novo** com o próximo número
+   livre e registro no `INDEX.md`.
+4. Respondo sempre com: **o que mudei** (arquivo por arquivo, em uma linha cada) + **o que ficou em
+   aberto**. Sem resumo longo do que já está escrito.
+5. Contradições aparecem nas duas pontas (`C-nn` ↔ `CS-nn`); o draft cede.
+
+Regra de ouro: **nunca inventar detalhe que não foi dito.** Lacuna fica marcada como `⏳ pendente`
+na tabela do doc, não preenchida por dedução.
+
 ## Captura
 
 | # | Data | Tag | Fala / ideia |
