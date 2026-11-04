@@ -1376,21 +1376,3 @@ components:
         questions:
           type: array
           items: { $ref: "#/components/schemas/QuestionStats" }
-
-
-name: Nome do quiz
-config:
-  randomizeQuestions: true
-  randomizeChoices: true
-  showLeaderboard: true
-  allowLateJoin: false
-  speedScoring: true
-  questionTime: 30s
-questions:
-  - prompt: Qual é a capital da França?
-    correct: 0
-    choices:
-      - Paris
-      - Londres
-      - Berlim
-      - Madrid

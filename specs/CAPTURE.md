@@ -52,6 +52,7 @@ na tabela do doc, não preenchida por dedução.
 | C-08 | 2026-11-03 | [escopo] | "importar um arquivo de quiz novo." |
 | C-09 | 2026-11-03 | [escopo] | "Criar um novo quiz." |
 | C-10 | 2026-11-03 | [dados][escopo] | Exemplo de `.qqq.yaml` (name, config{randomizeQuestions, randomizeChoices, showLeaderboard, allowLateJoin, speedScoring, questionTime}, questions[{prompt, correct, choices}]) + "Obviamente ainda não sei todas as possiveis configurações. falaremos disso depois." |
+| C-11 | 2026-11-03 | [dados] | "internamente, todo arquivo de quiz ganha um id aleatorio de 4 numeros inteiros positivo." |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).

@@ -39,6 +39,9 @@ questions:
 | `config` | object | sim (no exemplo) | ver §2.2 |
 | `questions` | array | sim | ≥ 1 item; ver §2.3 |
 
+> **Não existe campo de id no arquivo.** A identidade interna do quiz é atribuída pelo servidor ao
+> carregar o arquivo — ver §2.4.
+
 ### 2.2 `config`
 
 | Campo | Tipo | Exemplo | Semântica |
@@ -57,6 +60,37 @@ questions:
 | `prompt` | string | `"Qual é a capital da França?"` | enunciado |
 | `correct` | int | `0` | **índice 0-based** da alternativa correta dentro de `choices` |
 | `choices` | array de **string** | `["Paris", …]` | alternativas, na ordem de exibição (sujeitas a `randomizeChoices`) |
+
+### 2.4 Identidade interna do quiz (C-11)
+
+| Item | Decisão |
+|---|---|
+| ID do quiz | **inteiro positivo de 4 dígitos**, gerado aleatoriamente |
+| Escopo | **interno** — não é campo do `.qqq.yaml` |
+| Cardinalidade | 4 dígitos positivos ⇒ provável faixa **1000…9999** (9000 valores) `⏳ P-40` (inclui `0xxx`?) |
+| Unicidade | precisa ser única entre os quizzes carregados ⇒ **colisão exige nova tentativa** |
+
+**Decorências:**
+
+| # | Decorência |
+|---|---|
+| D-10 | A geração sorteia e **repete até não colidir** com um ID já em uso; se o espaço esgotar (≥ 9000 quizzes), falhar com mensagem clara — não sobrescrever |
+| D-11 | O ID **não** pode depender do nome do arquivo: renomear o `.qqq.yaml` não deve (em princípio) mudar a identidade ⏳ P-37 |
+| D-12 | O sorteio deve usar `crypto/rand` (mesmo critério do token do admin), não `math/rand` sem seed |
+| D-13 | Se o ID for usado em URL, ele precisa ser validado como inteiro na entrada do handler (nada de `strconv.Atoi` sem checagem de erro) |
+
+**Probabilidade de colisão (só para dimensionar o retry, não é bug):**
+
+| Quizzes carregados | P(≥1 colisão) com 9000 valores |
+|---|---|
+| 3 | 0,03% |
+| 10 | 0,5% |
+| 50 | 12,7% |
+| 100 | 42,4% |
+| 200 | 89,2% |
+
+Ou seja: com poucos quizzes o retry quase nunca dispara; com dezenas, dispara com frequência — logo
+**o retry não é opcional** (D-10).
 
 ## 3. Consequências semânticas (importantes para implementar)
 
@@ -101,6 +135,10 @@ questions:
 | P-34 | Campos desconhecidos: **erro** (rigoroso) ou **ignorado** (tolerante)? | decide evolução do formato e compatibilidade |
 | P-35 | Versionamento do formato (`version: 1` no topo)? | permite evoluir sem quebrar quizzes antigos |
 | P-36 | Nome do quiz na URL: vem do `name:` ou do nome do arquivo? | `17` D-07 usou o arquivo; `name` pode repetir |
+| P-37 | O ID de 4 dígitos é **persistido** (gravado no YAML / num índice) ou **só em memória** (muda a cada boot)? | muda se link/QR compartilhado sobrevive a reinício |
+| P-38 | O ID **substitui** o nome do arquivo nas URLs (`/q/1234`) ou convive com ele? | define a URL do jogador |
+| P-39 | Faixa exata: `1000–9999` ou `0000–9999` (com zero à esquerda não é "4 dígitos positivos")? | cardinalidade e formato de exibição |
+| P-40 | O ID é exibido na UI (lista de quizzes, admin, compartilhamento)? | UX: é o "código do quiz" que a pessoa digita? |
 
 ## 6. Regra de compatibilidade (proposta, a confirmar em P-34)
 

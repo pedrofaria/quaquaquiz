@@ -40,12 +40,13 @@
 | Quantidade | Vários quizzes coexistindo (é uma **lista**, não um arquivo único) |
 | Escrita desses arquivos | O app **importa** e **cria** nesse diretório (ver §4 e §5) |
 | Parse | YAML validado; arquivo inválido não derruba o servidor — vira item com erro na lista |
+| Identidade | cada quiz carregado recebe um **id inteiro positivo de 4 dígitos**, aleatório e único entre os carregados (`18` §2.4) |
 
 **Decorências:**
 
 | # | Decorência |
 |---|---|
-| D-07 | O `<algum nome>` é o identificador estável do quiz na URL/QR; precisa ser seguro em URL (kebab-case) |
+| D-07 | O `<algum nome>` do arquivo precisa ser seguro em URL (kebab-case), **se** ele for o identificador da URL — ver P-38: o id numérico pode ser o identificador real |
 | D-08 | O escaneamento deve ser tolerante: 1 YAML quebrado não pode impedir os outros de rodar |
 | D-09 | A lista precisa mostrar o **erro de validação** do arquivo inválido (não esconder) |
 
