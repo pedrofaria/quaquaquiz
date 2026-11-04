@@ -1,5 +1,10 @@
 # 01 — Escopo do MVP
 
+> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
+> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
+> reescrito. Ver `CAPTURE` C-02…C-07.
+
+
 Regra: **se não está na §2, não implemente.** Ideias novas vão para a §6.
 
 ## 1. Definição do MVP

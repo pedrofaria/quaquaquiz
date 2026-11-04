@@ -1,5 +1,10 @@
 # 03 — Modelo de domínio
 
+> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
+> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
+> reescrito. Ver `CAPTURE` C-02…C-07.
+
+
 Entidades, invariantes e máquinas de estado. Nome de entidade = nome de tabela em `snake_case`
 plural; ver [`04-data-model.md`](04-data-model.md) para o SQL.
 

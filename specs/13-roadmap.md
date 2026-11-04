@@ -1,5 +1,10 @@
 # 13 — Roadmap de implementação (a fila de trabalho do agente)
 
+> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
+> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
+> reescrito. Ver `CAPTURE` C-02…C-07.
+
+
 Regras:
 - Execute **em ordem**. Não pule milestone; não abra duas ao mesmo tempo.
 - Cada milestone tem **critério de aceite verificável** — não é "parece pronto", é comando + resultado.

@@ -1,5 +1,10 @@
 # 10 — Segurança
 
+> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
+> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
+> reescrito. Ver `CAPTURE` C-02…C-07.
+
+
 Modelo de ameaça: instância **single-tenant** exposta na internet, com dados de menores de idade
 (nomes/apelidos em contexto escolar/religioso) — tratar como dado pessoal sensível quanto à
 minimização. Não há dado financeiro nem senha de terceiros.

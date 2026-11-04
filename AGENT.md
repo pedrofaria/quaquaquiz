@@ -22,6 +22,7 @@ igreja, empresa), distribuída como uma imagem Docker.
 
 | # | Documento | Por que ler |
 |---|-----------|-------------|
+| **0** | [`specs/16-project-constraints.md`](./specs/16-project-constraints.md) | **As restrições duras: binário único, tudo em memória, quiz em YAML, resultado em MD, frontend mobile.** Em conflito, este doc vence todos os outros. |
 | 1 | [`specs/INDEX.md`](./specs/INDEX.md) | Mapa de tudo que existe e qual doc responde qual pergunta |
 | 2 | [`specs/00-vision-and-goals.md`](./specs/00-vision-and-goals.md) · [`specs/01-mvp-scope.md`](./specs/01-mvp-scope.md) | O que entra, o que **não** entra |
 | 3 | [`specs/02-architecture.md`](./specs/02-architecture.md) | Stack travada, layout de pastas, processos |
@@ -63,6 +64,10 @@ igreja, empresa), distribuída como uma imagem Docker.
 8. Marque os checkboxes em PROGRESS.md e registre 1 linha em "Log".
 9. Repita até a milestone fechar. Só então vá para a próxima.
 ```
+
+> ⚠️ **A tabela da §5 é do draft (pnpm/Node) e está em revisão** enquanto a linguagem do binário
+> (P-01) não for decidida. O contrato que não muda: existir **um** comando de build que gera **um
+> arquivo binário** e um alvo de teste que roda tudo local — sem serviço externo, sem banco.
 
 **Branching:** `main` é protegida por convenção. Trabalhe em `feat/m<N>-<slug>`; merge em `main` só com `pnpm verify` verde e revisão (humano ou agente revisor).
 

@@ -1,5 +1,10 @@
 # 14 — Registro de decisões (ADR)
 
+> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
+> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
+> reescrito. Ver `CAPTURE` C-02…C-07.
+
+
 Formato: **contexto → decisão → alternativas → consequências**. Status: `Aceito` (não reabrir),
 `Proposto` (pode mudar com justificativa), `Substituído por ADR-xxxx`.
 

@@ -1,5 +1,10 @@
 # 12 — Ambiente de desenvolvimento e operação
 
+> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
+> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
+> reescrito. Ver `CAPTURE` C-02…C-07.
+
+
 ## 1. Pré-requisitos
 
 | Ferramenta | Versão | Verificação |

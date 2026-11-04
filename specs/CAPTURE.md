@@ -43,6 +43,10 @@ na tabela do doc, não preenchida por dedução.
 | # | Data | Tag | Fala / ideia |
 |---|---|---|---|
 | C-01 | 2026-11-03 | [visão] | Projeto "quaquaquiz": "All in one quiz platform" (IDEA.md). |
+| C-02 | 2026-11-03 | [visão][escopo][stack] | "plataforma de quiz que seja muito simples de usar em todos os sentidos... requer zero ou quase nada de configuração, tudo em memoria, ou seja, sem banco de dados, o quiz em um arquivo yaml que seja muito simples de editar e o resultado em um arquivo MD apenas para registro e um frontend feito para celular para acessar o quiz." |
+| C-03 | 2026-11-03 | [stack][escopo] | "Todo o projeto precisa ser empacotado em um unico binario." |
+
+> C-02 desdobrado em R1…R6 e C-03 em R7 em [`16-project-constraints.md`](16-project-constraints.md) §1.
 
 ## Draft atual — o que está sendo questionado
 
@@ -51,16 +55,22 @@ O `specs/` como está é um **draft de organização**. Estas escolhas foram tom
 
 | ID | Assunção do draft | Status |
 |---|---|---|
-| CS-01 | MVP = quiz ao vivo (Kahoot-like) + assíncrono + relatórios | a validar |
-| CS-02 | Stack TypeScript/Fastify/React/Postgres, 1 processo | a validar |
-| CS-03 | Single-tenant, self-hosted, Docker | a validar |
-| CS-04 | Sem contas para jogador (PIN + apelido); login só host/admin | a validar |
-| CS-05 | pt-BR apenas; acessibilidade AA | a validar |
-| CS-06 | Licença AGPL-3.0 | **bloqueio aberto** |
+| CS-01 | MVP = quiz ao vivo (Kahoot-like) + assíncrono + relatórios/CSV | **superado por C-02** (resultado é só registro em MD) |
+| CS-02 | Stack TypeScript/Fastify/React/Postgres, 1 processo | **superado por C-02/C-03** (sem banco, binário único) |
+| CS-03 | Single-tenant, self-hosted, Docker | **superado por C-03** (distribuição = 1 binário) |
+| CS-04 | Sem contas para jogador (PIN + apelido); login só host/admin | **a revisar**: sem banco, login não tem onde existir → P-09 |
+| CS-05 | pt-BR apenas; acessibilidade AA | **mantida** até haver fala contrária |
+| CS-06 | Licença AGPL-3.0 | **bloqueio aberto** (único) |
+
+> Regra aplicada: a fala mais recente vence o draft. Os 11 docs afetados receberam banner de
+> `SUPERADO` e o detalhe da revogação está em [`16-project-constraints.md`](16-project-constraints.md) §4.
 
 ## Perguntas em aberto
 
 > Só o que realmente muda o rumo. Não interrompo a fala para perguntar coisas que o próprio
 > discurso vai responder.
 
-_(nenhuma ainda)_
+Nenhuma pergunta foi feita ainda — a fase é de descoberta e o discurso do dono ainda vai respondê-las.
+As 12 perguntas que **precisam** de resposta antes de fechar a spec do pivot estão tabeladas em
+[`16-project-constraints.md`](16-project-constraints.md) §5 (P-01…P-12), ordenadas por quanto mudam
+o rumo. Nenhuma trava a captura.

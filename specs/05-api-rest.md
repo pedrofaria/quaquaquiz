@@ -1,5 +1,10 @@
 # 05 — Contrato REST
 
+> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
+> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
+> reescrito. Ver `CAPTURE` C-02…C-07.
+
+
 Base: `/api/v1`. JSON UTF-8. `Content-Type: application/json` (exceto upload `multipart/form-data`).
 Especificação executável: [`openapi.yaml`](openapi.yaml). O servidor é validado contra ele nos testes.
 

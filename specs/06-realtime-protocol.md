@@ -1,5 +1,10 @@
 # 06 — Protocolo de tempo real (WebSocket)
 
+> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
+> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
+> reescrito. Ver `CAPTURE` C-02…C-07.
+
+
 Endpoint: `GET /ws` (upgrade). Transporte: **WS puro**, JSON texto, uma mensagem por frame.
 Versão do protocolo: `1`. Toda mensagem tem o envelope:
 

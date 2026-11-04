@@ -5,8 +5,14 @@ aqui está o conteúdo. Numeração = ordem de leitura sugerida.
 
 ## Mapa "pergunta → documento"
 
+> ⚠️ **Pivot de 2026-11-03:** o projeto é **um binário único, tudo em memória, quiz em YAML,
+> resultado em MD, frontend mobile**. As restrições duras estão em
+> [16-project-constraints](16-project-constraints.md) — **leia antes de tudo**. Os docs marcados
+> `SUPERADO` são o draft anterior (arquitetura de Postgres) e **não devem ser implementados**.
+
 | Se você quer saber… | Leia |
 |---|---|
+| **As restrições duras do projeto (comece aqui)** | [16-project-constraints](16-project-constraints.md) |
 | O que é o produto, para quem, o que é sucesso | [00-vision-and-goals](00-vision-and-goals.md) |
 | O que entra no MVP e o que está fora | [01-mvp-scope](01-mvp-scope.md) |
 | Stack, processos, pastas, deploy | [02-architecture](02-architecture.md) |
