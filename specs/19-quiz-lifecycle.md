@@ -84,6 +84,7 @@
 | Partida encerrada no meio | **grava o parcial** (perguntas pendentes aparecem como não respondidas) | C-25 (P-51) |
 | Marca de parcial | **no nome do arquivo**: sufixo **`-PARCIAL`** antes da extensão — `results/historia-do-brasil.qqq.20261103-221500-PARCIAL.md`. Partida completa **não** leva sufixo | C-29 (P-55) |
 | Nova partida do mesmo quiz | gera **outro arquivo** (timestamp diferente) | C-26 (P-52) |
+| Quem aparece | **apenas os jogadores conectados no momento da finalização** (C-40 / `20` D-59) | C-40 |
 | Conteúdo | ⏳ **P-04** — ainda não definido (tabela? cabeçalho? por pergunta?) | — |
 
 **Decorências:**
@@ -102,6 +103,7 @@
 | D-40 | O placar/contadores são **por quiz**; nenhum handler pode assumir "o quiz em andamento" |
 | D-41 | Reabilitar após finalizar cria estado novo limpo (jogadores, respostas, placar) — nenhum resíduo da partida anterior, exceto o arquivo em disco |
 | D-42 | Finalização automática e manual podem competir (admin clica "finalizar" no instante em que a última pergunta fecha): a operação deve ser **idempotente** — grava **um** arquivo, não dois |
+| D-59 | O resultado lista **só conectados no fim** (C-40) ⇒ a gravação depende do estado de presença (socket ativo), que precisa estar atualizado no instante do snapshot |
 
 ## 4. Pendências deste doc
 

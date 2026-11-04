@@ -76,6 +76,9 @@ que dormiu) **não pode perder o jogador** — nome, sessão e estado são resta
 | D-56 | A parcial mostra **contagem por opção** (só números, sem nomes) **e** destaca a opção correta + a escolha do próprio jogador (C-33) |
 | D-57 | A parcial **só** inclui o leaderboard se `showLeaderboard: true` (C-34); as contagens por opção aparecem sempre |
 | D-58 | Tempo restante **visível** para o jogador (C-38) — é o relógio do servidor, não um contador local |
+| D-59 | O placar final lista **apenas os conectados no instante da finalização** (C-40) ⇒ o servidor precisa de um estado explícito `connected` por jogador (heartbeat/presença de socket), não inferido de "respondeu" |
+| D-60 | **Consequência aceita de C-40:** quem respondeu tudo e caiu segundos antes do fim **não aparece** no placar nem no `.md`. Se isso for inaceitável para o registro, a alternativa é listar também os desconectados numa seção separada do placar (decisão futura, P-67) |
+| D-61 | Bane/expulsa também sai da lista (não está conectado) — a regra de "conectado" cobre os dois casos |
 
 ## 5. Conflitos com o draft anterior (registro honesto)
 
@@ -93,7 +96,7 @@ que dormiu) **não pode perder o jogador** — nome, sessão e estado são resta
 | P-56 | Nome **duplicado** no mesmo quiz: permitido ou bloqueado? | identificação no lobby/placar |
 | ~~P-57~~ | ~~`showLeaderboard:false` mostra parcial?~~ | **RESOLVIDA (C-34): não** — sem leaderboard para o jogador |
 | ~~P-58~~ | ~~revelar acerto na parcial~~ | **RESOLVIDA (C-33): mostra contagem por opção + destaca a correta + leaderboard parcial** |
-| **P-59** | **Reformulada:** no placar final, quem deve aparecer? (a) todo mundo que entrou no quiz, mesmo quem saiu/foi expulso; (b) só quem estava conectado no fim; (c) só quem respondeu ao menos 1 pergunta | quem entra na lista final e no MD |
+| ~~P-59~~ | ~~quem aparece no placar final~~ | **RESOLVIDA (C-40): só quem está CONECTADO no momento do fim** |
 | ~~P-60~~ | ~~late join~~ | **RESOLVIDA (C-35): entra e espera a PRÓXIMA pergunta** |
 | ~~P-61~~ | ~~duas abas~~ | **RESOLVIDA (C-36): é o mesmo jogador — o cookie resolve** |
 | ~~P-62~~ | ~~mudar a resposta~~ | **RESOLVIDA (C-32): pode trocar; config para travar no primeiro toque** |
@@ -101,3 +104,4 @@ que dormiu) **não pode perder o jogador** — nome, sessão e estado são resta
 | ~~P-64~~ | ~~tempo restante visível~~ | **RESOLVIDA (C-38): sim** |
 | **P-65** | Nome do campo de config que torna a resposta travada no primeiro toque (ex.: `lockOnFirstTap`, `singleTap`) | schema do YAML (`18`) |
 | **P-66** | `showLeaderboard: false` esconde também o **placar final** (o "todos os usuários e pontuação" da fala)? | UI final do jogador |
+| **P-67** | Quem desconectou antes do fim: ignorado (C-40) ou listado em seção separada no `.md` (ex.: "desconectados")? | completude do registro |

@@ -81,6 +81,7 @@ na tabela do doc, não preenchida por dedução.
 | C-37 | 2026-11-03 | [ux] | P-63 → existe tela de **tempo esgotado**. |
 | C-38 | 2026-11-03 | [ux] | P-64 → jogador **vê o tempo restante**. |
 | C-39 | 2026-11-03 | [ux] | P-59 → dono não entendeu; pergunta reformulada (quem aparece no placar final), **em aberto**. |
+| C-40 | 2026-11-03 | [ux] | P-59 → opção **(2): só quem está conectado no momento do fim** aparece no placar geral (e no `.md`). |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).
