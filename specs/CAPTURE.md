@@ -63,6 +63,7 @@ na tabela do doc, não preenchida por dedução.
 | C-19 | 2026-11-03 | [stack][ux] | P-46 → **sim**, existe flag para forçar porta. |
 | C-20 | 2026-11-03 | [stack] | P-47 → porta forçada ocupada **falha** (não cai na varredura). |
 | C-21 | 2026-11-03 | [stack] | P-48 → forma da flag: **`-p 80` ou `--port=80`**. |
+| C-22 | 2026-11-03 | [escopo][ux] | Fluxo do admin: boot → painel → importar/criar/visualizar → revisar → **habilitar** (quiz desabilitado não é acessível nem sabendo o id) → jogadores online → **iniciar** → prévia do placar → ao fim: finaliza, desabilita e grava `results/<nome do quiz>.qqq.YYYYMMDD-HHIISS.md`. Detalhado em [`19-quiz-lifecycle.md`](19-quiz-lifecycle.md). |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).

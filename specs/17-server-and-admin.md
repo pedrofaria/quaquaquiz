@@ -94,7 +94,8 @@ administração de um quiz específico**.
 
 | Elemento | Conteúdo |
 |---|---|
-| Lista | cada `<nome>.qqq.yaml` encontrado: nome do quiz, nº de perguntas, status (pronto / com erro), estado da partida (parado / em andamento) |
+| Lista | cada `<nome>.qqq.yaml` encontrado: nome do quiz, **id/código**, nº de perguntas, status do arquivo (pronto / com erro), **estado** (`loaded` / `enabled` / `running` / `finished` — ver `19` §1) |
+| Ação `Visualizar` | abre a tela **somente leitura** do quiz (perguntas, gabarito, config) — D-27 |
 | Ação primária | **Entrar na administração** daquele quiz |
 | Global | **[Importar quiz]** · **[Criar novo quiz]** (ver §4 e §5) |
 
@@ -111,8 +112,8 @@ Tudo abaixo é por quiz. Origem: C-07.
 | A2 | **Compartilhar quiz** | link de entrada + **QR code** + o **código do quiz em destaque na tela** (o id de 4 dígitos, para a turma digitar) — C-15 | ⏳ P-23: o link vale antes de iniciar? (proposta: aponta para a sala e mostra "aguardando início") |
 | A3 | **Lista de usuários conectados** | ver quem está na sala agora | ⏳ P-24: identificação = apelido? apelido é único por quiz? |
 | A4 | **Remover / banir usuário** | remover da partida; banir impede novo acesso | ⏳ P-14: ban é por quiz ou global? sobrevive a reinício do servidor? (memória ⇒ provavelmente não) |
-| A5 | **Iniciar / parar o quiz** | controla a partida | ⏳ P-25: "parar" encerra e grava o MD, ou pausa? |
-| A6 | **Visualizador de resultados** | ver resultados da partida | ⏳ P-20b: mostra só a partida em curso (memória) ou também resultados em MD de execuções anteriores? |
+| A5 | **Iniciar / parar o quiz** | `habilitar` → recebe jogadores; `iniciar` → começa (com ≥1 jogador); `finalizar` → grava o resultado e desabilita. Máquina de estados completa em [`19-quiz-lifecycle.md`](19-quiz-lifecycle.md) | ⏳ P-51/P-54 |
+| A6 | **Visualizador de resultados** | **prévia do placar ao vivo** durante o quiz + placar final; no fim a partida grava `results/<nome>.qqq.YYYYMMDD-HHIISS.md` (`19` §3) | ⏳ P-20b: mostra também resultados de execuções anteriores (lendo MD)? |
 
 ## 5. Importar quiz (ação C-08)
 
@@ -169,7 +170,7 @@ sem confirmar.
 | P-22 | backup do `.qqq.yaml` antes de gravar? | segurança do dado do usuário |
 | P-23 | link de compartilhamento antes de iniciar a partida | UX do jogador |
 | P-24 | identificação/unicidade do jogador | lista de conectados |
-| P-25 | "parar" = encerrar (grava MD) ou pausar | semântica do resultado |
+| P-25 | "parar" = encerrar (grava MD) ou pausar | semântica do resultado — ver `19` P-51 |
 | P-26 | quiz novo nasce vazio ou de template | UX de criação |
 | P-42 | A entrada por código é a **raiz** (`/`) ou uma tela separada? Erro de código inexistente: mensagem inline ou tela dedicada? | UX do jogador (celular) |
 | P-43 | Onde o código aparece na tela: só no painel de admin/compartilhamento, ou também numa tela "projetor" com fonte grande para o telão? | ⏳ o dono disse "aparece na tela"; falta dizer **qual** tela |

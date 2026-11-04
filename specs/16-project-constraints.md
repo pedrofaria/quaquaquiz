@@ -70,7 +70,7 @@ usuários, migrações e relatórios históricos *não têm onde existir* neste 
 | ~~P-01~~ | ~~Linguagem do binário~~ | **RESOLVIDA (C-04): Go no servidor, Vue.js + Nuxt UI no frontend** |
 | ~~P-02~~ | ~~Como o binário acha o YAML~~ | **RESOLVIDA (C-06): varre o diretório do binário por `*.qqq.yaml`** — vários quizzes coexistem |
 | P-03 | Formato do YAML | **PARCIAL (C-10): schema v0 em [`18-quiz-yaml-format.md`](18-quiz-yaml-format.md)**; o dono disse que ainda faltam configurações |
-| P-04 | Formato exato do MD de resultado (cabeçalho, tabela, um arquivo por sessão ou um só?) | R5 |
+| P-04 | **Conteúdo** do `.md` de resultado (caminho e nome já decididos: `results/<nome>.qqq.YYYYMMDD-HHIISS.md`, ver `19` §3) | R5 |
 | P-05 | Existe conceito de "sala"/partida múltipla, ou é um quiz por vez? | decide se há estado concorrente |
 | P-06 | Precisa de tempo real (placar ao vivo) ou é resposta individual sem placar? | decide WS/SSE/polling ou nada |
 | ~~P-07~~ | ~~Um YAML por vez ou lista de quizzes~~ | **RESOLVIDA (C-06): lista de quizzes** (N arquivos no diretório) |
