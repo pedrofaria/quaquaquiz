@@ -45,6 +45,7 @@ na tabela do doc, não preenchida por dedução.
 | C-01 | 2026-11-03 | [visão] | Projeto "quaquaquiz": "All in one quiz platform" (IDEA.md). |
 | C-02 | 2026-11-03 | [visão][escopo][stack] | "plataforma de quiz que seja muito simples de usar em todos os sentidos... requer zero ou quase nada de configuração, tudo em memoria, ou seja, sem banco de dados, o quiz em um arquivo yaml que seja muito simples de editar e o resultado em um arquivo MD apenas para registro e um frontend feito para celular para acessar o quiz." |
 | C-03 | 2026-11-03 | [stack][escopo] | "Todo o projeto precisa ser empacotado em um unico binario." |
+| C-04 | 2026-11-03 | [stack] | "Quero que o codigo do servidor seja escrito em golang e o frontend em vue.js com nuxt.ui para os componentes." |
 
 > C-02 desdobrado em R1…R6 e C-03 em R7 em [`16-project-constraints.md`](16-project-constraints.md) §1.
 
@@ -56,7 +57,7 @@ O `specs/` como está é um **draft de organização**. Estas escolhas foram tom
 | ID | Assunção do draft | Status |
 |---|---|---|
 | CS-01 | MVP = quiz ao vivo (Kahoot-like) + assíncrono + relatórios/CSV | **superado por C-02** (resultado é só registro em MD) |
-| CS-02 | Stack TypeScript/Fastify/React/Postgres, 1 processo | **superado por C-02/C-03** (sem banco, binário único) |
+| CS-02 | Stack TypeScript/Fastify/React/Postgres, 1 processo | **superado**: TS/Postgres fora (C-02/C-03); stack real = Go + Vue/Nuxt UI (C-04), já em `02-architecture` |
 | CS-03 | Single-tenant, self-hosted, Docker | **superado por C-03** (distribuição = 1 binário) |
 | CS-04 | Sem contas para jogador (PIN + apelido); login só host/admin | **a revisar**: sem banco, login não tem onde existir → P-09 |
 | CS-05 | pt-BR apenas; acessibilidade AA | **mantida** até haver fala contrária |

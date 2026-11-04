@@ -51,7 +51,7 @@ usuários, migrações e relatórios históricos *não têm onde existir* neste 
 
 | Doc / item do draft | Status | Motivo |
 |---|---|---|
-| `02-architecture` (Fastify/React/Postgres/Drizzle/1 imagem Docker) | **superado** | R3, R7 |
+| `02-architecture` (Fastify/React/Postgres/Drizzle/1 imagem Docker) | **reescrito** em 2026-11-03 com Go + Vue/Nuxt UI + embed; draft preservado em `specs/archive/` | R3, R7 |
 | `04-data-model` (todo o DDL Postgres) | **superado** | R3 |
 | `05-api-rest` + `openapi.yaml` (superfície REST com auth, uploads, admin) | **superado no conteúdo, não na ideia**: se houver HTTP, é uma superfície minúscula | R2, R3 |
 | `06-realtime-protocol` (handshake com token, 200 jogadores) | **a revisar**: tempo real continua necessário? ⏳ | R3 |
@@ -67,7 +67,7 @@ usuários, migrações e relatórios históricos *não têm onde existir* neste 
 
 | # | Pergunta | Por que importa |
 |---|---|---|
-| P-01 | Linguagem do binário (Go? Rust? Bun/TS compilado?) | define build, embed de assets, cross-compile |
+| ~~P-01~~ | ~~Linguagem do binário~~ | **RESOLVIDA (C-04): Go no servidor, Vue.js + Nuxt UI no frontend** |
 | P-02 | Como o binário acha o YAML: argumento, env, `quiz.yaml` ao lado? | R2 diz "zero config" — o default importa |
 | P-03 | Formato exato do YAML (campos, obrigatoriedade, tempo/pontos) | é o coração de R4 |
 | P-04 | Formato exato do MD de resultado (cabeçalho, tabela, um arquivo por sessão ou um só?) | R5 |
@@ -79,3 +79,4 @@ usuários, migrações e relatórios históricos *não têm onde existir* neste 
 | P-10 | Imagens nas perguntas? (afeta "simples de editar" e o embed) | ⏳ |
 | P-11 | O binário deve **gerar** um `quiz.yaml` de exemplo no primeiro run? | R1/R2 |
 | P-12 | Interface para criar/editar o quiz: só o YAML, ou também uma UI de edição? | R4 diz YAML; R6 fala em "acessar o quiz" |
+| P-13 | Forma do frontend: Nuxt em modo SPA (`ssr:false`) ou Vue puro? | **Nuxt UI é módulo do Nuxt** — ver `02-architecture.md` §4 |
