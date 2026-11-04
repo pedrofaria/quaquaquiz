@@ -40,7 +40,8 @@
 | Critério de "indisponível" | a tentativa de **bind** falhar (porta em uso **ou** sem permissão) | C-16 |
 | Endereço de bind | **`0.0.0.0` sempre** — aceita acesso de outros dispositivos na rede | C-17 (P-45) |
 | Porta usada | é a que aparece em **todos** os links impressos e no QR/link de compartilhamento | C-16 |
-| Forçar porta | **existe flag** (`-port`): pula a varredura e usa a porta indicada | C-19 (P-46) |
+| Forçar porta | **existe flag**: `-p 8080` (curta) ou `--port=8080` (longa) ⇒ pula a varredura e usa **somente** a porta indicada | C-19, C-21 (P-46/P-48) |
+| Porta forçada ocupada/sem permissão | **falha o boot com erro explícito** — não cai na varredura (a flag é intenção declarada) | C-20 (P-47) |
 
 **Decorências:**
 
@@ -56,11 +57,12 @@
 |---|---|
 | D-21 | Como o bind é `0.0.0.0`, o link impresso usa o **IP da LAN** (ex.: `http://192.168.1.10:8000/admin?token=…`), nunca `localhost` — decorrência direta de C-17, sem a qual o celular não alcança o servidor. Se houver mais de uma interface, imprimir a principal (e, se barato, listar as demais) |
 | D-22 | A varredura tem **teto** (8999): implementar como laço limitado, com erro final explícito — nunca laço infinito |
-| D-23 | `-port` é **opcional** e não quebra "zero config": sem a flag, o comportamento é o automático de cima |
+| D-23 | A flag é **opcional** e não quebra "zero config": sem ela, o comportamento é o automático de cima |
 | D-24 | A porta escolhida precisa ser conhecida por quem gera o QR (o QR nasce com a porta real, não com a 80 fixa) |
+| D-25 | `-p` e `--port` são a **mesma opção** (aceitar as duas formas); valor inválido (não numérico, 0, > 65535) ⇒ erro de uso com a faixa válida, sem tentar nada |
+| D-26 | Falha por porta forçada ocupada deve dizer **qual** porta falhou e que a varredura foi desativada pela flag (evita a dúvida "por que não subiu na 8000?") |
 
-`⏳ P-47` — se a porta forçada por `-port` estiver **ocupada**: falhar o boot (explícito) ou cair na
-varredura automática? · `⏳ P-48` — formato da flag: `-port 9000`, `--port=9000` ou env `QQ_PORT`?
+Sem pendências nesta seção. Env var para porta **não** foi pedida; se aparecer, vira entrada nova.
 
 ## 2. Descoberta de quizzes
 
@@ -174,5 +176,5 @@ sem confirmar.
 | ~~P-44~~ | ~~limite da varredura~~ | **RESOLVIDA (C-18): até 8999; esgotou ⇒ erro no boot** |
 | ~~P-45~~ | ~~bind `0.0.0.0` ou `127.0.0.1`~~ | **RESOLVIDA (C-17): `0.0.0.0` sempre** ⇒ links com IP da LAN (D-21) |
 | ~~P-46~~ | ~~flag para forçar porta~~ | **RESOLVIDA (C-19): sim, existe** |
-| P-47 | Porta forçada ocupada: falhar ou cair na varredura? | comportamento do `-port` |
-| P-48 | Forma da flag (`-port 9000` / `--port=9000` / env) | contrato de CLI |
+| ~~P-47~~ | ~~porta forçada ocupada~~ | **RESOLVIDA (C-20): falha o boot** |
+| ~~P-48~~ | ~~forma da flag~~ | **RESOLVIDA (C-21): `-p 80` ou `--port=80`** |

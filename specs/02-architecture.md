@@ -18,7 +18,7 @@
 | Estado de execução | **memória do processo**, sem banco | C-02 (R3) |
 | Distribuição | **um único binário** com o frontend embutido | C-03 (R7) |
 | Público do frontend | **celular** | C-02 (R6) |
-| Porta | tenta **80**, depois **8000…8999** até conseguir o bind; bind sempre em `0.0.0.0`; flag `-port` opcional (ver `17` §1.1) | C-16…C-19 |
+| Porta | tenta **80**, depois **8000…8999** até conseguir o bind; bind sempre em `0.0.0.0`; flag `-p`/`--port` opcional (ver `17` §1.1) | C-16…C-21 |
 
 ## 2. Forma do sistema (decorrência de R3 + R7)
 

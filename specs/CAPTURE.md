@@ -61,6 +61,8 @@ na tabela do doc, não preenchida por dedução.
 | C-17 | 2026-11-03 | [stack] | P-45 → **"precisa ser o 0.0.0.0 sempre"** (bind em todas as interfaces). |
 | C-18 | 2026-11-03 | [stack] | P-44 → varredura até **8999**. |
 | C-19 | 2026-11-03 | [stack][ux] | P-46 → **sim**, existe flag para forçar porta. |
+| C-20 | 2026-11-03 | [stack] | P-47 → porta forçada ocupada **falha** (não cai na varredura). |
+| C-21 | 2026-11-03 | [stack] | P-48 → forma da flag: **`-p 80` ou `--port=80`**. |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).
