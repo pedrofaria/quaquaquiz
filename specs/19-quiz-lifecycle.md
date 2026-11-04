@@ -85,7 +85,7 @@
 | Marca de parcial | **no nome do arquivo**: sufixo **`-PARCIAL`** antes da extensão — `results/historia-do-brasil.qqq.20261103-221500-PARCIAL.md`. Partida completa **não** leva sufixo | C-29 (P-55) |
 | Nova partida do mesmo quiz | gera **outro arquivo** (timestamp diferente) | C-26 (P-52) |
 | Quem aparece | **todos os que entraram na partida** — inclusive quem desconectou no meio ou foi banido (`20` D-59/D-60) | C-41 |
-| Conteúdo | ⏳ **P-04** — ainda não definido (tabela? cabeçalho? por pergunta?) | — |
+| Conteúdo | ver **§3.1** (proposta) | P-04 |
 
 **Decorências:**
 
@@ -104,6 +104,132 @@
 | D-41 | Reabilitar após finalizar cria estado novo limpo (jogadores, respostas, placar) — nenhum resíduo da partida anterior, exceto o arquivo em disco |
 | D-42 | Finalização automática e manual podem competir (admin clica "finalizar" no instante em que a última pergunta fecha): a operação deve ser **idempotente** — grava **um** arquivo, não dois |
 | D-59 | O resultado lista **todos os participantes da partida** (C-41) ⇒ snapshot vem do registro de participantes; o estado de presença entra apenas como **informação** (⏳ P-68), nunca como filtro |
+
+## 3.1 Conteúdo do `.md` — **proposta** (P-04)
+
+Princípios: **legível por humano em 10 segundos**, ordenado do resumo para o detalhe, sem depender
+de ferramenta. Markdown puro, UTF-8, quebras LF. Único símbolo gráfico permitido: **✅** marcando a
+alternativa correta; `—` para "não respondeu" (G-09: emoji decorativo é proibido).
+
+### Estrutura (6 blocos, sempre nesta ordem)
+
+| # | Bloco | Conteúdo |
+|---|---|---|
+| 1 | Título | `# Resultado — <name do quiz>` |
+| 2 | Identificação | quiz (arquivo + id), partida (completa/parcial), início, fim, duração, jogadores, perguntas |
+| 3 | Configuração | os `config` da sessão (congelados) — explica por que os pontos são o que são |
+| 4 | Ranking final | posição, jogador, pontos, acertos, tempo, estado (conectado/desconectado/removido) |
+| 5 | Por pergunta | enunciado, resposta correta, contagem por alternativa, % de acerto, tempo médio |
+| 6 | Critérios | como o ranking foi ordenado (transparência) |
+
+### Exemplo completo (números reais, gerados pela fórmula de `07`)
+
+`results/capitais.qqq.20261103-221500.md`
+
+```markdown
+# Resultado — Capitais do mundo
+
+| Campo | Valor |
+|---|---|
+| Quiz | `capitais.qqq.yaml` (id 4821) |
+| Partida | completa |
+| Início | 03/11/2026 22:15:00 |
+| Fim | 03/11/2026 22:16:42 |
+| Duração | 1 min 42 s |
+| Jogadores | 4 |
+| Perguntas | 3 |
+
+## Configuração
+
+`speedScoring=true` · `questionTime=30s` · `randomizeQuestions=false` · `randomizeChoices=true` ·
+`showLeaderboard=true` · `allowLateJoin=false` · `lockOnFirstTap=false`
+
+## Ranking final
+
+| # | Jogador | Pontos | Acertos | Tempo (acertos) | Estado |
+|---|---|---:|---:|---:|---|
+| 1 | Ana | 3050 | 3/3 | 15,0 s | conectado |
+| 2 | Diego | 1950 | 2/3 | 9,0 s | desconectado |
+| 3 | Bruno | 1767 | 2/3 | 14,0 s | conectado |
+| 4 | Carla | 1700 | 2/3 | 24,0 s | conectado |
+
+## Perguntas
+
+### 1. Qual é a capital da França?
+
+Resposta correta: **Paris** · Acertos: 3 de 4 (75%) · Tempo médio: 5,5 s
+
+| Alternativa | Escolhas | % |
+|---|---:|---:|
+| **Paris** ✅ | 3 | 75% |
+| Londres | 1 | 25% |
+| Berlim | 0 | 0% |
+| Madrid | 0 | 0% |
+
+### 2. Qual destas cidades fica na Austrália?
+
+Resposta correta: **Sydney** · Acertos: 3 de 4 (75%) · Tempo médio: 5,0 s
+
+| Alternativa | Escolhas | % |
+|---|---:|---:|
+| **Sydney** ✅ | 3 | 75% |
+| Toronto | 1 | 25% |
+| Auckland | 0 | 0% |
+| Cidade do Cabo | 0 | 0% |
+
+### 3. Qual é a capital do Canadá?
+
+Resposta correta: **Ottawa** · Acertos: 3 de 3 (100%) · Tempo médio: 8,0 s
+
+| Alternativa | Escolhas | % |
+|---|---:|---:|
+| Toronto | 0 | 0% |
+| **Ottawa** ✅ | 3 | 100% |
+| Vancouver | 0 | 0% |
+| Montreal | 0 | 0% |
+
+## Critérios
+
+Ranking por **pontos** (desc), desempate por **tempo somado das respostas corretas** (asc), depois
+por **ordem de entrada** na sala. Pontuação conforme `specs/07`: acerto vale
+`basePoints × (1 − 0,5 × tempo/limite)` + bônus de sequência (até +300); erro vale 0.
+```
+
+### Parcial (partida interrompida)
+
+Diferenças obrigatórias em relação ao completo:
+
+| Item | Parcial |
+|---|---|
+| Nome do arquivo | `…-PARCIAL.md` (C-29) |
+| Linha `Partida` | `parcial — interrompida na pergunta 2 de 5` |
+| Perguntas não jogadas | **não** aparecem na seção "Perguntas" |
+| Ranking | só com os pontos efetivamente conquistados até a interrupção |
+
+### Regras de geração
+
+| # | Regra |
+|---|---|
+| G-01 | Escapar `|` em nomes/enunciados (trocar por `\|`), senão a tabela quebra |
+| G-02 | Jogador sem nenhuma resposta aparece no ranking com 0 ponto e `Tempo —` |
+| G-03 | Questão sem respostas: tabela com todas as contagens em 0 e `Tempo médio: —` (não omitir) |
+| G-04 | Percentuais com **1 casa** quando não inteiros; `0%`/`100%` sem decimal |
+| G-05 | Ordem das alternativas = ordem de exibição da sessão (respeita `randomizeChoices`) |
+| G-06 | `Estado`: `conectado` / `desconectado` / `removido` (P-68) |
+| G-07 | O arquivo é **append-free**: escrito uma vez, no fim; nunca reescrito depois |
+| G-08 | Nenhum dado sensível: nada de IP, cookie ou token — só nome escolhido pelo jogador |
+
+### Decisões que tomei nesta proposta (vetáveis)
+
+| # | Escolha | Alternativa |
+|---|---|---|
+| Q-01 | Incluir **id do quiz** e nome do arquivo | omitir o id (ele muda a cada boot) |
+| Q-02 | Coluna **Tempo (acertos)** | só a coluna de pontos |
+| Q-03 | Coluna **Estado** por jogador | omitir (só a lista) |
+| Q-04 | Contagem **por alternativa com %** em tabela | inline em uma linha de texto |
+| Q-05 | Bloco **Configuração** no topo | omitir a config |
+| Q-06 | Marcar a correta com **negrito + ✅** | só negrito, ou `← correta` (se não quiser símbolo) |
+| Q-07 | Bloco final de **Critérios** | omitir (fica implícito) |
 
 ## 4. Pendências deste doc
 
