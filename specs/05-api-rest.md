@@ -1,234 +1,194 @@
-# 05 — Contrato REST
+# 05 — Superfície HTTP (v0)
 
-> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
-> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
-> reescrito. Ver `CAPTURE` C-02…C-07.
+> Substitui o draft (REST com contas/admin/relatórios), preservado em
+> `specs/archive/05-api-rest-draft-node-postgres.md`. A superfície aqui é **mínima**: o produto é uma
+> SPA embutida + um punhado de rotas JSON + um WebSocket.
 
+## 1. Formas de rota
 
-Base: `/api/v1`. JSON UTF-8. `Content-Type: application/json` (exceto upload `multipart/form-data`).
-Especificação executável: [`openapi.yaml`](openapi.yaml). O servidor é validado contra ele nos testes.
+```
+GET  /                          SPA (página de entrada por código)
+GET  /q/{id}                    SPA (tela do jogador)
+GET  /admin                     SPA (painel; exige ?token= na URL)
+GET  /assets/*                  arquivos estáticos do build (cache longo)
+GET  /healthz                   saúde do processo
 
-## 1. Convenções
+GET  /api/q/{id}                meta pública do quiz
+POST /api/q/{id}/join           entra na partida (cria participante + cookie)
+GET  /ws                        WebSocket (ver `06`… substituído: ver §7)
 
-| Tema | Regra |
-|---|---|
-| IDs | UUID v7 string |
-| Datas | ISO 8601 UTC (`2026-11-03T22:31:00.000Z`) |
-| Nomes de campo | `camelCase` no JSON |
-| Listagens | `{ items: [...], page: 1, pageSize: 20, total: 42 }`; `pageSize` máx 100 |
-| Ordenação | `?sort=-updatedAt` (prefixo `-` = desc) |
-| Filtros | query params explícitos, validados por Zod |
-| Autenticação | cookie `qq_session` (httpOnly, Secure em prod, SameSite=Lax) |
-| CSRF | rotas de escrita exigem header `x-qq-csrf` igual ao cookie `qq_csrf` (double-submit); `SameSite=Lax` como segunda barreira |
-| Idempotência | `POST /sessions/:id/answers` é idempotente por `(participant, question)` — repetir retorna a resposta existente |
-| Não vaza segredo | DTOs nunca incluem `passwordHash`, `tokenHash`, `isCorrect` (fora de `/play` pós-fechamento) |
-
-## 2. Formato de erro (RFC 9457 `problem+json`)
-
-```json
-{
-  "type": "https://quaquaquiz.dev/errors/validation-failed",
-  "title": "Validation failed",
-  "status": 422,
-  "detail": "Uma ou mais campos são inválidos.",
-  "code": "VALIDATION_FAILED",
-  "requestId": "01JCM8...",
-  "errors": [
-    { "path": "questions[0].choices", "message": "Mínimo de 2 alternativas", "code": "too_small" }
-  ]
-}
+GET  /api/admin/quizzes                  lista (id, nome, estado, erro)
+POST /api/admin/quizzes                  cria quiz novo
+GET  /api/admin/quizzes/{id}             quiz completo (com gabarito)
+PUT  /api/admin/quizzes/{id}             grava o quiz (grava o .qqq.yaml)
+POST /api/admin/quizzes/{id}/enable      habilita (loaded → enabled)
+POST /api/admin/quizzes/{id}/disable     desabilita (enabled → loaded)
+POST /api/admin/quizzes/{id}/start       inicia (enabled → running)
+POST /api/admin/quizzes/{id}/stop        finaliza (running → finished, grava resultado)
+GET  /api/admin/quizzes/{id}/participants       conectados + estado
+POST /api/admin/quizzes/{id}/participants/{pid}/kick
+POST /api/admin/quizzes/{id}/participants/{pid}/ban
+GET  /api/admin/quizzes/{id}/results    prévia/placar (memória)
+POST /api/admin/import                  upload de `.qqq.yaml`
 ```
 
-`Content-Type: application/problem+json`. Códigos estáveis (`code`) — a UI depende deles, não das
-mensagens:
+Fallback SPA: qualquer `GET` que não comece com `/api`, `/ws`, `/assets` ou `/healthz` devolve
+`index.html` (para recarregar `/q/1234` no celular funcionar).
+
+## 2. Autenticação
+
+| Área | Regra |
+|---|---|
+| Jogador (`/api/q/*`) | **pública**. A identidade vem do cookie `qq_participant` (httpOnly, `SameSite=Lax`, `Path=/`) criado no `join` |
+| Painel (`/api/admin/*`) | **token de boot**: aceito em `?token=` **ou** header `X-QQ-Token`. Sem token válido ⇒ `403` |
+| SPA do painel | `/admin?token=…` — o front lê o token da URL, guarda em `sessionStorage` e manda no header (V-04) |
+| Comparação do token | constant-time (`subtle.ConstantTimeCompare`), nunca `==` |
+
+Não há usuário, senha, sessão de login, CSRF token nem CORS: **mesma origem sempre**. Requisições com
+`Origin` de outro host são rejeitadas em rotas de escrita (`403 WRONG_ORIGIN`).
+
+## 3. Formato de erro (RFC 9457)
+
+`Content-Type: application/problem+json`
+
+```json
+{ "type":"about:blank", "title":"Não encontrado", "status":404,
+  "code":"QUIZ_NOT_FOUND", "detail":"Não encontramos um quiz com esse código.",
+  "requestId":"01JCM8..." }
+```
+
+Códigos **estáveis** (a UI depende do `code`, não da mensagem):
 
 | HTTP | `code` | Quando |
 |---|---|---|
-| 400 | `BAD_REQUEST` | corpo/query inválido de forma genérica |
-| 401 | `UNAUTHENTICATED` | sem cookie válido |
-| 403 | `FORBIDDEN` | autenticado sem permissão (não é dono) |
-| 404 | `NOT_FOUND` | recurso inexistente ou invisível ao usuário |
-| 409 | `INVALID_STATE_TRANSITION` | ação inválida para o estado atual |
-| 409 | `NICKNAME_TAKEN` / `EMAIL_TAKEN` / `PIN_COLLISION` | conflito de unicidade |
-| 410 | `SESSION_CLOSED` / `LINK_EXPIRED` | sessão encerrada/expirada |
-| 413 | `PAYLOAD_TOO_LARGE` | upload > 2 MB |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` | mime não permitido |
-| 422 | `VALIDATION_FAILED` | Zod falhou (`errors[]` preenchido) |
-| 429 | `RATE_LIMITED` | cabeçalho `Retry-After` presente |
+| 400 | `BAD_REQUEST` | JSON malformado |
+| 403 | `FORBIDDEN` / `WRONG_ORIGIN` | token ausente/errado; origem estranha |
+| 404 | `QUIZ_NOT_FOUND` | id inexistente **ou** quiz não habilitado (**mesma resposta**, D-33/D-15) |
+| 409 | `INVALID_STATE` | ação inválida para o estado (`start` em `loaded`, editar em `running`…) |
+| 409 | `NO_PLAYERS` | `start` sem nenhum jogador conectado |
+| 413 / 415 | `TOO_LARGE` / `UNSUPPORTED_MEDIA_TYPE` | import > 1 MB ou não-`.yaml` |
+| 422 | `YAML_INVALID` | arquivo não parseia ou falha validação (`errors[]`) |
+| 429 | `RATE_LIMITED` | limite de `join` por IP |
 | 500 | `INTERNAL` | inesperado (sem stack na resposta) |
 
-## 3. Autenticação
-
-### `POST /auth/register`
-Cria conta. Em instância fechada (`ALLOW_REGISTER=false`, default em produção) exige estar logado
-como `admin` e aceita `role`. Corpo: `{email, password, displayName, role?}`.
-Resposta `201 {user}` + set-cookie. Erros: `409 EMAIL_TAKEN`, `403 FORBIDDEN` (registro fechado).
-
-### `POST /auth/login`
-`{email, password}` → `200 {user}` + cookies `qq_session`, `qq_csrf`.
-Rate limit: 5 tentativas / 15 min por `ip+email`; resposta sempre `401 INVALID_CREDENTIALS`
-(não revela se o e-mail existe).
-
-### `POST /auth/logout` → `204`, revoga sessão.
-### `GET /auth/me` → `200 {user}` | `401`.
-### `POST /auth/password` — `{currentPassword, newPassword}` → `204`; revoga outras sessões.
-
-Regra de senha: ≥ 10 caracteres, não pode estar na lista de top-1000 comuns
-(`packages/shared/src/constants.ts: COMMON_PASSWORDS`), máx 200.
-
-## 4. Quizzes (host/admin)
-
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/quizzes` | `?q=&archived=false&page=&pageSize=` — só do dono (admin: `?ownerId=`) |
-| POST | `/quizzes` | `{title, description?, coverImageId?, defaultTimeLimitSec?, settings?}` → `201` |
-| GET | `/quizzes/:id` | quiz + perguntas + alternativas (**visão do dono: inclui `isCorrect`**) |
-| PATCH | `/quizzes/:id` | parcial |
-| DELETE | `/quizzes/:id` | arquiva (`archivedAt`) → `204`. `?hard=true` (admin) apaga |
-| POST | `/quizzes/:id/duplicate` | `201` nova cópia (título + " (cópia)") |
-| GET | `/quizzes/:id/validate` | `{publishable: boolean, errors: [{questionId?, path, message}]}` |
-| POST | `/quizzes/:id/questions` | cria pergunta + alternativas em uma chamada (transacional) |
-| PATCH | `/questions/:id` | atualiza prompt/imagem/tempo/pontos |
-| PUT | `/questions/:id/choices` | substitui o conjunto de alternativas (transacional, preserva ids quando possível) |
-| DELETE | `/questions/:id` | remove e reindexa `position` |
-| PUT | `/quizzes/:id/questions/order` | `{questionIds: [uuid,...]}` reordena (transacional, DEFERRABLE) |
-
-**Payload de criação de pergunta:**
+`422 YAML_INVALID` traz `errors[]`:
 ```json
-{
-  "type": "single_choice",
-  "prompt": "Qual é a capital da Austrália?",
-  "imageId": null,
-  "explanation": "Sydney é a maior cidade, mas a capital é Camberra.",
-  "timeLimitSec": 20,
-  "points": 1000,
-  "choices": [
-    { "text": "Sydney",    "isCorrect": false },
-    { "text": "Camberra",  "isCorrect": true  },
-    { "text": "Melbourne", "isCorrect": false },
-    { "text": "Perth",     "isCorrect": false }
-  ]
-}
+{ "code":"YAML_INVALID", "errors":[
+  {"path":"questions[2].correct","message":"fora do intervalo (0..3)"},
+  {"path":"config.questionTime","message":"duração inválida"} ] }
 ```
-Validação aplica `I-QN1..I-QN5` (`specs/03`) e retorna `422` com `errors[]` apontando o índice.
 
-## 5. Sessões ao vivo
+## 4. Jogador
 
-| Método | Rota | Descrição |
-|---|---|---|
-| POST | `/sessions` | `{quizId, mode:"live"}` → `201 {id, pin, status:"lobby", settings, questionCount}` |
-| POST | `/sessions/async` | `{quizId, expiresAt?, maxResponses?}` → `201 {id, joinCode, url}` |
-| GET | `/sessions` | histórico do host: `?mode=&status=&page=` |
-| GET | `/sessions/:id` | estado atual (host ou admin) |
-| POST | `/sessions/:id/start` | lobby → primeira pergunta (`question_open`) |
-| POST | `/sessions/:id/close-question` | fecha a pergunta atual manualmente |
-| POST | `/sessions/:id/next` | `question_closed|leaderboard` → próxima pergunta ou `leaderboard` final |
-| POST | `/sessions/:id/end` | encerra (`finished`/`cancelled`) |
-| POST | `/sessions/:id/restart` | reabre sessão do mesmo quiz como nova `live` (**gera novo PIN**) |
-| POST | `/sessions/:id/participants/:pid/kick` | expulsa participante → `204` |
+### `GET /api/q/{id}`
+Público. `{ "id":4821, "name":"Capitais do mundo", "questionCount":3, "state":"enabled" }`.
+Se `state` não for `enabled`/`running` ⇒ `404 QUIZ_NOT_FOUND` (não confirma existência).
 
-> Não existe rota `DELETE` para expulsar: use sempre o `POST .../kick` acima.
+### `POST /api/q/{id}/join`
+```jsonc
+{ "name": "Ana" }                       // 2–20 chars após trim
+```
+`200 { "participantId":"…", "quizId":4821, "name":"Ana", "state":"enabled" }` + `Set-Cookie: qq_participant`.
+- Nome normalizado (trim + colapso de espaços); duplicado permitido (V-08).
+- `allowLateJoin:false` e `state:"running"` ⇒ `409 INVALID_STATE` (jogador entra só na próxima pergunta
+  quando permitido — C-35).
+- Rate limit: 10 `join`/min por IP.
+- Repetir com cookie válido devolve o **mesmo** participante (D-46/D-47).
 
-## 6. Entrada do jogador (público, sem login)
+## 5. Admin — quizzes
 
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/play/:pin` | metadados públicos da sala: `{sessionId, quizTitle, hostName, status, participantCount, settings:{showLeaderboard}, canJoin}` |
-| POST | `/play/:pin/join` | `{nickname, participantToken?}` → `200 {participantId, participantToken, sessionId, status, rejoin:boolean}` |
-| GET | `/play/:sessionId/me` | estado do participante (via `x-participant-token`) |
-| POST | `/play/:sessionId/answers` | **fallback HTTP** de resposta (o caminho normal é WS) |
-
-Regras:
-- `join` com `participantToken` válido ⇒ reconexão (`rejoin: true`), mantém score.
-- `join` em `status != lobby` ⇒ `409 JOIN_CLOSED` (a menos que `settings.allowLateJoin`).
-- `join` com apelido repetido em `live` ⇒ `409 NICKNAME_TAKEN`.
-- Rate limit: 10 joins/min por IP; 20/min por PIN.
-- `participantToken`: 32 bytes base64url aleatório; guardado **hasheado**; devolvido uma única vez.
-
-## 7. Assíncrono (público)
-
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/a/:code` | metadados: `{title, questionCount, timeLimitTotalSec, expiresAt, accepting}` |
-| POST | `/a/:code/start` | `{nickname, email?}` → `201 {participantId, participantToken, questions[]}` (**sem gabarito**) |
-| POST | `/a/:code/answers` | `{questionId, choiceIds}` → `200 {accepted, answeredCount, totalQuestions}` |
-| POST | `/a/:code/finish` | → `200 {score, totalCorrect, totalQuestions, totalTimeMs, review[]}` (review inclui gabarito **depois** de finalizar) |
-
-Idempotente: repetir `POST /answers` da mesma pergunta retorna `200 {accepted:false, reason:"ALREADY_ANSWERED", previous}`.
-
-## 8. Relatórios
-
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/sessions/:id/results` | ranking completo + stats por pergunta |
-| GET | `/sessions/:id/export.csv` | `text/csv; charset=utf-8`, `Content-Disposition: attachment` |
-
-**`/results`** (shape):
+### `GET /api/admin/quizzes`
 ```json
-{
-  "session": { "id":"…","mode":"live","status":"finished","quizTitle":"…","startedAt":"…","endedAt":"…" },
-  "summary": { "participants": 27, "questions": 5, "avgScore": 3120, "avgCorrectRate": 0.61 },
-  "ranking": [
-    { "rank":1,"participantId":"…","nickname":"Ana","score":4820,"correct":5,"totalElapsedMs":18230,"avatarSeed":"a1b2c3" }
-  ],
-  "questions": [
-    { "questionId":"…","position":0,"prompt":"…","type":"single_choice","correctRate":0.74,
-      "answered":27,"avgElapsedMs":8123,
-      "choices":[ {"choiceId":"…","text":"…","isCorrect":false,"selected":7} ] }
-  ]
-}
+{ "items": [
+  { "id":4821, "name":"Capitais do mundo", "file":"capitais.qqq.yaml", "questionCount":3,
+    "state":"loaded", "error":null },
+  { "id":7302, "name":null, "file":"quebrado.qqq.yaml", "questionCount":0,
+    "state":"loaded", "error":"questions[0].choices: mínimo de 2" } ] }
 ```
-`choices` só em `finished`/`closed` — relatório de sessão ativa retorna `403 SESSION_NOT_FINISHED`.
 
-**CSV**: separador `;` + BOM UTF-8 (compatível com Excel pt-BR). Colunas:
-`participante;pontuacao;acertos;tempo_total_ms;posicao;<pergunta_1>;...;<pergunta_n>`
-Célula de pergunta = `ACERTO` | `ERRO` | `` (não respondeu) | pontos? Não: apenas acerto/erro.
-Cabeçalho de pergunta = `Q1: <prompt truncado 60>`.
+### `GET /api/admin/quizzes/{id}`
+Quiz completo **com gabarito** (é a visão do painel — nunca exposta ao jogador).
 
-## 9. Admin
+### `PUT /api/admin/quizzes/{id}`
+Corpo = o quiz inteiro (mesmo shape de `18` §2). Grava `<nome>.qqq.yaml` (backup `.bak`, V-17) e
+devolve o quiz relido do disco. Só permitido em `loaded` (V-16).
 
-| Método | Rota | Descrição |
+### `POST /api/admin/quizzes`
+`{ "name": "Meu quiz" }` → cria o arquivo com **uma pergunta em branco** (P-26) e devolve o quiz.
+
+### `POST /api/admin/import`
+`multipart/form-data` campo `file` (`*.yaml`/`*.qqq.yaml`, ≤ 1 MB). Valida **antes** de gravar;
+nunca sobrescreve arquivo existente (nesse caso `409 INVALID_STATE` com `detail` sugerindo renomear).
+
+## 6. Admin — partida
+
+| Rota | Efeito | Erros |
 |---|---|---|
-| GET | `/admin/users` | `?role=&q=&page=` |
-| POST | `/admin/users` | cria host (mesmo de `/auth/register` com `role`) |
-| PATCH | `/admin/users/:id` | `{role?, isActive?}` — bloqueia desativar o último admin |
-| GET | `/admin/sessions` | todas as sessões |
-| GET/PATCH | `/admin/settings` | `{instanceName, logoUrl?, allowRegister}` |
+| `POST …/{id}/enable` | `loaded → enabled` (jogadores podem entrar) | `409 INVALID_STATE` se não estiver `loaded` |
+| `POST …/{id}/disable` | `enabled → loaded` | `409` se `running` |
+| `POST …/{id}/start` | `enabled → running` | `409 NO_PLAYERS` se 0 conectados |
+| `POST …/{id}/stop` | `running → finished` **+ grava o resultado** | `200` com `{"resultFile":"results/…md"}` |
+| `GET …/{id}/participants` | `{ "items":[{"id","name","connected","state","score"}] }` | — |
+| `POST …/{id}/participants/{pid}/kick` | desconecta | `404` |
+| `POST …/{id}/participants/{pid}/ban` | desconecta + impede reentrada neste quiz (V-03) | `404` |
+| `GET …/{id}/results` | placar ao vivo (top + todos) | — |
 
-## 10. Uploads
+`stop` é **idempotente** (D-42): chamar duas vezes devolve o mesmo `resultFile`, sem sobrescrever.
+Se a gravação falhar ⇒ `500 RESULT_WRITE_FAILED` e o quiz **permanece** `running` (D-32).
 
-`POST /uploads/images` — `multipart/form-data` campo `file`. Regras (`specs/10` §7):
-- mime declarado ∈ `image/png|jpeg|webp`; **valide por magic bytes**, não pelo header.
-- ≤ 2 MB; dimensão máx 4096×4096 (leia com `sharp` no servidor).
-- Re-encode com `sharp` (strip EXIF) → salva WebP qualidade 82 + PNG original descartado.
-- Nome: `crypto.randomUUID()` + `.webp`; grava em `/data/uploads`.
-- `201 {id, url:"/uploads/<key>.webp", width, height, bytes}`.
+## 7. Tempo real
 
-## 11. Health
+O WebSocket em `/ws` é especificado no **doc do jogador** ([`20`](20-player-flow.md) §3–§4) e no
+contrato de eventos abaixo; o protocolo antigo (handshake com `participantToken`, 200 jogadores,
+`PIN`) está **superado**.
 
-`GET /health` (sem auth, sem rate limit):
+### Envelope
 ```json
-{ "status":"ok", "db":"up", "version":"1.0.0", "uptimeSec":1234 }
+{ "v":1, "type":"<evento>", "ts":1729000000000, "data": { } }
 ```
-`503` com `{"status":"degraded","db":"down"}` se o banco não responde em 1000 ms.
+`ts` em ms epoch **do servidor**. Mensagem > 64 KB ou não-JSON ⇒ `error` + fecha o socket.
 
-## 12. Rate limits (valores canônicos)
-
-| Rota | Limite | Chave |
+### Cliente → servidor
+| type | data | quem |
 |---|---|---|
-| `POST /auth/login` | 5 / 15 min | ip + email |
-| `POST /auth/register` | 5 / hora | ip |
-| `POST /play/:pin/join` | 10 / min | ip |
-| `GET /play/:pin` | 60 / min | ip |
-| `POST /play/*/answers` (HTTP) | 30 / min | participantToken |
-| `POST /a/:code/start` | 10 / min | ip |
-| `POST /uploads/images` | 20 / hora | userId |
-| demais | 300 / min | ip |
+| `hello` | `{}` | todos (a identidade vem do cookie); responde `hello_ok` com o estado |
+| `answer` | `{ "choice": 2 }` | jogador (índice **na ordem exibida**); repetir = trocar (D-53) |
+| `ping` | `{}` | todos |
 
-Ao exceder: `429` + `Retry-After` + `code: RATE_LIMITED`.
+### Servidor → cliente
+| type | data | quando |
+|---|---|---|
+| `hello_ok` | `{state, participant?, quiz:{id,name,state}, serverTime, endsAt?}` | handshake / reconexão |
+| `lobby` | `{participants:[{id,name}]}` | mudança na lista (ordem de chegada) |
+| `question` | `{index, total, prompt, choices:[{index,text}], endsAt}` | pergunta aberta — **sem gabarito** |
+| `answer_accepted` | `{choice, changed:boolean}` | confirmação (ou troca) |
+| `answer_locked` | `{}` | quando `lockOnFirstTap` travou |
+| `reveal` | `{index, correct, counts:[n,…], points?, myChoice?}` | pergunta fechada |
+| `leaderboard` | `{top:[{name,score}], me:{rank,score}?}` | só se `showLeaderboard` (D-57) |
+| `finished` | `{ranking:[{rank,name,score,state}], me?}` | fim da partida |
+| `timeout` | `{index}` | jogador não respondeu (P-63) |
+| `error` | `{code, message}` | erro pontual (não fecha) |
 
-## 13. Paginação e performance
+**Regra inviolável:** nenhum frame antes de `reveal` contém a alternativa correta (teste `T-SEC-1`).
 
-- `page` 1-based; `pageSize` default 20, máx 100.
-- `total` vem de `COUNT(*)` na mesma transação da página (aceitável na escala do MVP).
-- Sempre `LIMIT` explícito; proibido listar sem paginação.
+## 8. Estáticos e cache
+
+| Caminho | Cache |
+|---|---|
+| `/assets/*` (hash no nome do Vite) | `public, max-age=31536000, immutable` |
+| `index.html` | `no-cache` |
+| `/api/*`, `/ws` | `no-store` |
+
+Cabeçalhos em todas as respostas: `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, e
+CSP `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:`.
+
+## 9. Limites
+
+| Item | Valor |
+|---|---|
+| Jogadores por quiz | 100 (alvo de teste; sem limite duro no código) |
+| Nome do jogador | 2–20 chars |
+| Import | 1 MB |
+| Sessão de quiz simultânea | várias (C-27) |
+| Rate limit de `join` | 10/min por IP |

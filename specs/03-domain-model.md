@@ -1,8 +1,10 @@
 # 03 — Modelo de domínio
 
-> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
-> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
-> reescrito. Ver `CAPTURE` C-02…C-07.
+> 🗄️ **APOSENTADO (2026-11-03).** Este documento descreve o domínio do draft (Postgres, `User`,
+> `Participant` persistido, PIN de 6 dígitos). O domínio real está em
+> [`19-quiz-lifecycle.md`](19-quiz-lifecycle.md) (estados do quiz) e
+> [`20-player-flow.md`](20-player-flow.md) (participante, presença, placar).
+> **Não implemente nada daqui.** Preservado só como histórico.
 
 
 Entidades, invariantes e máquinas de estado. Nome de entidade = nome de tabela em `snake_case`

@@ -1,8 +1,10 @@
 # 10 — Segurança
 
-> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
-> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
-> reescrito. Ver `CAPTURE` C-02…C-07.
+> 🗄️ **APOSENTADO (2026-11-03).** Não há login, sessão de usuário, upload de imagem nem CSRF neste
+> produto. As regras de segurança vigentes estão em [`17`](17-server-and-admin.md) §1 (token de boot,
+> comparação constant-time, `Referrer-Policy`), [`05`](05-api-rest.md) §2/§8 (auth, cabeçalhos, CSP)
+> e [`20`](20-player-flow.md) §4 (cookie do jogador). A regra **não vazar gabarito** é a
+> [`05`](05-api-rest.md) §7 + teste `T-SEC-1`. **Não implemente nada daqui.**
 
 
 Modelo de ameaça: instância **single-tenant** exposta na internet, com dados de menores de idade

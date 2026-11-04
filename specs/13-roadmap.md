@@ -1,240 +1,193 @@
-# 13 — Roadmap de implementação (a fila de trabalho do agente)
+# 13 — Roadmap de implementação (Go + Vue, binário único)
 
-> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
-> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
-> reescrito. Ver `CAPTURE` C-02…C-07.
+> **Este roadmap substitui o do draft** (Node/Postgres/Docker), preservado em
+> `specs/archive/13-roadmap-draft-node-postgres.md`. Ordem **obrigatória**: não abra uma milestone
+> com a anterior incompleta. Cada milestone tem **comando de aceite** e **saída esperada** — não é
+> "parece pronto".
+>
+> Contexto: [`16`](16-project-constraints.md) restrições · [`02`](02-architecture.md) arquitetura ·
+> [`21`](21-v0-decisions.md) defaults adotados **provisoriamente** (V-02…V-22 aguardam OK do dono).
 
+## 0. Contrato de comandos (M0 cria; ninguém renomeia)
 
-Regras:
-- Execute **em ordem**. Não pule milestone; não abra duas ao mesmo tempo.
-- Cada milestone tem **critério de aceite verificável** — não é "parece pronto", é comando + resultado.
-- Ao fechar, marque em [`PROGRESS.md`](PROGRESS.md), crie tag (`v0.x.0`) e siga.
-- Estimativa é orientativa (sessões de trabalho de um agente), não prazo de calendário.
+| Comando | Efeito |
+|---|---|
+| `make dev` | Vite (`:5173`, proxy `/api` e `/ws` → `:PORT`) + `go run ./cmd/qq` |
+| `make build` | `pnpm build` (frontend → `web/dist`) e depois `go build -o bin/quaquaquiz ./cmd/qq` |
+| `make run` | executa `./bin/quaquaquiz` |
+| `make test` | `go test ./...` + `pnpm test` (vitest) |
+| `make test-e2e` | Playwright contra o binário real |
+| `make lint` | `golangci-lint run` + `pnpm lint` |
+| `make typecheck` | `go vet ./...` + `vue-tsc --noEmit` (**depois** do build — F-01 de `02` §4) |
+| `make verify` | `lint` → `typecheck` → `test` → `build` (o portão) |
+| `make fmt` | `gofmt -l -w .` + `pnpm format` |
+
+Regra de ouro: **`make build` produz UM arquivo** (`bin/quaquaquiz`) que roda sozinho — sem Node,
+sem `web/dist` ao lado, sem variável de ambiente obrigatória.
 
 ---
 
-## M0 — Fundação do repositório (bloqueia tudo)
+## M0 — Esqueleto que builda e roda
 
-**Entrega:** monorepo pnpm funcionando, com os comandos de `AGENTS.md` §5 existindo e `pnpm verify`
-verde num repo praticamente vazio.
+**Objetivo:** o binário existe, sobe, escolhe porta, imprime o link do painel e serve uma SPA vazia.
 
 Escopo:
-1. `pnpm-workspace.yaml`, `package.json` raiz, `tsconfig.base.json` (strict), ESLint flat + Prettier,
-   `.editorconfig`, `.gitignore`, `.env.example`.
-2. `packages/shared` (só `constants.ts` + `problem.ts` + `index.ts`), `packages/db` (vazio + config
-   drizzle), `apps/server` (Fastify com `/health`), `apps/web` (Vite + React + router com `/` "ok").
-3. `docker/docker-compose.dev.yml` (Postgres 5432), `docker-compose.test.yml` (Postgres 55432).
-4. Vitest configurado nos 4 pacotes + `globalSetup` de banco de teste.
-5. `packages/shared/src/scoring/index.ts` **com testes** (é o melhor primeiro TDD do projeto).
-6. CI GitHub Actions com os 8 jobs de `specs/11` §7 (e2e pode ficar `skip` até M4).
+1. `go.mod` (module `quaquaquiz`) + layout de `02` §5: `cmd/qq`, `internal/{quiz,session,result,httpapi,admin,config}`, `web/` (embed).
+2. `internal/httpapi`: `net/http` com roteamento por método (Go 1.22+) + `GET /healthz`.
+3. `internal/config`: flags `-p/--port`; varredura **80 → 8000…8999**; bind **`0.0.0.0`**; erro claro se esgotar; imprime `porta N (80 em uso)` no fallback.
+4. IP da LAN (principal + lista) para montar as URLs impressas (D-21).
+5. Token de admin: `crypto/rand` 32 bytes base64url por boot, impresso **uma vez**; comparação constant-time; `Referrer-Policy: no-referrer` (D-02/D-03).
+6. Frontend: Vite + Vue 3 + `@nuxt/ui/vite` + Tailwind 4 + `vue-router`; `<UApp>` e `<div id="app" class="isolate">` (F-02/F-03); rota `/` escrevendo "ok".
+7. `//go:embed all:web/dist` + fallback SPA (exceto `/api`, `/ws`, `/assets`).
+8. `Makefile` com os comandos da §0; `.gitignore` com `web/dist`, `auto-imports.d.ts`, `components.d.ts`, `bin/`, `results/`.
 
 **Aceite:**
 ```bash
-pnpm install && pnpm lint && pnpm typecheck && pnpm test && pnpm build   # verde
-pnpm dev   # :3000/health -> {"status":"ok",...}  e  :5173 renderiza
-docker compose -f docker/docker-compose.dev.yml up -d   # postgres healthy
+make verify                          # verde
+make build                           # gera bin/quaquaquiz (único arquivo)
+./bin/quaquaquiz                     # Painel: http://<ip-lan>:<porta>/admin?token=...
+curl -s localhost:<porta>/healthz    # {"status":"ok"}
 ```
-- Cobertura de `packages/shared` = 100% (scoring).
-- CI verde no PR.
+- `go test ./internal/config` prova: 80 ocupada → 8000; 8000+8001 ocupadas → 8002; `-p 8123` ocupada → **falha** explícita.
+- Rodar sem nenhum `.qqq.yaml` ao lado **não** quebra (lista vazia).
 
 ---
 
-## M1 — Autenticação, usuários e autorização
+## M1 — Parser e validação do `.qqq.yaml`
 
-Requisitos: R-AUTH-01..05, R-ADM-01, `specs/10` §2–4.
+Escopo (`internal/quiz`):
+- Structs + `gopkg.in/yaml.v3`; `Parse([]byte) (*Quiz, []ValidationError)`.
+- Defaults de `config` (V-06); `questionTime` via `time.ParseDuration`.
+- Validações **V-01…V-06** de `18` §4; campo desconhecido ⇒ **warning**, não erro (V-07).
+- `Write(*Quiz) []byte` estável (ordem canônica de chaves) para a edição gravar legível.
+- Fixture: `specs/reference/quiz.sample.qqq.yaml` → `testdata/`.
 
-Escopo:
-- Tabelas `users`, `user_sessions` (migração + Drizzle schema).
-- `POST /auth/register|login|logout`, `GET /auth/me`, `POST /auth/password`.
-- Argon2id, cookie httpOnly, CSRF double-submit, rate limit de login.
-- Middleware `requireAuth`/`requireRole` + `assertCan`.
-- Bootstrap do admin por env; `mustChangePassword`.
-- Web: `/login`, `/register`, guard de `/app/*`, layout do app com cabeçalho e logout.
-- `T-SEC-1`, `T-SEC-2`, `T-SEC-5` verdes.
+**Testes:** `T-QV-1`…`T-QV-7` (ver `18` §4 + `11` §4).
 
-**Aceite:**
-- Login/logout funcionam; senha errada e e-mail inexistente retornam resposta idêntica.
-- Matriz de autorização testada (todas as células ❌).
-- Usuário sem login em `/app` é redirecionado a `/login?next=`.
-- `pnpm test` verde; sem cookie `Secure` em dev e com em prod (testar por env).
+**Aceite:** `go test ./internal/quiz -v` verde; a mensagem de erro contém `questions[2].correct`.
 
 ---
 
-## M2 — CRUD de quiz e editor
-
-Requisitos: R-QUIZ-01..05, R-QUIZ-07..09, R-PLAT-01.
+## M2 — Descoberta, id e lista no painel
 
 Escopo:
-- Tabelas `quizzes`, `questions`, `choices`, `uploads`.
-- Rotas de `specs/05` §4 completas + `validate` + reordenação transacional.
-- `domain/quiz-validation.ts` com todas as invariantes `I-QN*`.
-- Upload de imagem (`sharp`, magic bytes, WebP) + `GET /uploads/:key`.
-- Web: `/app/quizzes` (lista + vazios), `/app/quizzes/:id/edit` (3 colunas de `specs/08` §4),
-  autosave, drag-and-drop, tipo `true_false` convertendo alternativas, prévia.
-- Componentes base de `specs/09` §5 (Button, Input, Card, Dialog, Toast, Badge, Skeleton, EmptyState).
+- `internal/admin/discovery`: varre o diretório do executável; id **1000–9999** único com retry, **em memória**; re-scan a cada 3 s (V-12); YAML inválido vira item com `error` (D-08/D-09).
+- Se não houver nenhum quiz, gera `exemplo.qqq.yaml` (V-14).
+- Middleware `requireToken` (query `?token=` ou header `X-QQ-Token`) ⇒ 403 sem detalhe.
+- `GET /api/admin/quizzes`; estado inicial `loaded`.
+- Frontend `/admin`: lista (id, nome, nº perguntas, estado, erro) + [Importar] [Criar]; estado vazio explicando o padrão de nome.
 
-**Aceite:**
-- Criar quiz com 5 perguntas e imagens, reordenar, validar e recarregar sem perda (e2e `E2E-1` parcial).
-- `T-QV-1..4` verdes.
-- Imagem enviada é servida em `/uploads/*.webp` e EXIF foi removido (teste verifica ausência de
-  metadados).
+**Testes:** `T-ADM-1`…`T-ADM-5`.
+
+**Aceite:** `curl -s "localhost:<porta>/api/admin/quizzes?token=$TOKEN"` lista 2 quizzes com ids distintos.
 
 ---
 
-## M3 — Sessão ao vivo: lobby e entrada
-
-Requisitos: R-LIVE-01..03, R-AUTH-05, `specs/06` §1.
+## M3 — Administração do quiz (editar, habilitar, compartilhar, importar, criar)
 
 Escopo:
-- Tabelas `sessions`, `participants`; snapshot (`question_order`, `settings`).
-- `POST /sessions`, `GET /sessions/:id`, `POST /play/:pin/join`, `GET /play/:pin`.
-- `realtime/socket.ts` (plugin WS, handshake `hello` com timeout de 10 s, heartbeat), `hub.ts`
-  (Map de salas), `room.ts` (estado + sequência), `clock.ts` (injetável).
-- Eventos: `session_state`, `participant_joined`, `participant_left`, `hello_ok`, `ping/pong`.
-- Web: `/host/:id` no estado lobby (PIN gigante, QR, lista de apelidos), `/play/:pin` (PinInput +
-  apelido + sugestão aleatória), `/play/:pin/lobby`.
-- PIN único com retry em colisão (índice parcial) + `domain/pin.ts`.
+- `GET /api/admin/quizzes/:id` (com gabarito) · `PUT` (grava YAML + `.bak`, V-17) · `POST /api/admin/import` (multipart, valida antes de gravar, V-02) · `POST /api/admin/quizzes`.
+- Máquina de estados de `19`: `enable` (loaded→enabled) · `disable` · `start` (exige ≥1 conectado) · `stop` (running→finished, grava resultado).
+- Tela do quiz: edição, **compartilhar** (link + QR + **código em destaque**), conectados, iniciar/parar, prévia de placar.
+- Edição só em `loaded` (V-16).
 
-**Aceite:**
-- `POST /sessions` gera PIN de 6 dígitos; segundo host não consegue o mesmo PIN (teste de colisão
-  forçada com mock do gerador).
-- 3 navegadores entram e aparecem em < 1 s na tela do host.
-- Apelido duplicado → 409 com mensagem correta.
-- `T-WS-1` (timeout de hello) e `T-WS-2` (jogador mandando `host_start`) verdes.
+**Testes:** `T-ADM-6` idempotência enable/disable · `T-ADM-7` start com 0 jogadores ⇒ 409 · `T-ADM-8` `.bak` + arquivo relido igual · `T-ADM-9` import inválido não grava · `T-ADM-10` editar em `running` ⇒ 409.
+
+**Aceite:** criar quiz pela UI → arquivo `*.qqq.yaml` aparece no diretório e o `cat` mostra YAML válido.
 
 ---
 
-## M4 — Partida ao vivo: perguntas, respostas, placar
-
-Requisitos: R-LIVE-04..08, R-LIVE-10..11, `specs/07` inteiro, `specs/06` §2–§8.
+## M4 — Lobby ao vivo (entrada do jogador + presença)
 
 Escopo:
-- Máquina de estados completa (`specs/03` §3), ticker de 250 ms fechando por tempo.
-- `host_start/host_close/host_next/host_end`, `answer` com validação e grace de 500 ms.
-- Persistência de `answers` (unique) + atualização de `score`/`streak` transacional.
-- `sanitize.ts` + eventos `question_started`, `answer_accepted/rejected`, `question_closed`,
-  `answer_stats`, `leaderboard_update`, `session_finished`.
-- Reconexão completa (token, `state`, idempotência).
-- Web: `/play/:pin/game` (ChoiceButton, timer, multi_choice com confirmar, feedback),
-  `/host/:id` (pergunta no telão, revelação, placar), `/play/:pin/result`, pódio.
-- `T-WS-3..8`, `T-ST-1..5`, `T-SEC-3`, `E2E-1`, `E2E-2`.
+- `GET /api/q/:id` (meta pública; `loaded` ⇒ 404 genérico) · `POST /api/q/:id/join` (nome 2–20, cria participante, cookie `qq_participant` httpOnly) · `GET /ws`.
+- Hub de salas em memória com **estado por quiz** (mapa + mutex, D-39/D-40) e presença por heartbeat.
+- Eventos: `hello`/`hello_ok`, `lobby` (ordem de chegada), `state`, `ping`/`pong`.
+- Frontend: `/` (entrada por código) → `/q/:id` (nome + Entrar) → `/q/:id/lobby`; admin vê a lista ao vivo.
+
+**Testes:** `T-PLY-1` cookie sobrevive a reload · `T-PLY-2` quiz `loaded` ⇒ 404 · `T-PLY-3` nome inválido ⇒ 422 · `T-PLY-4` ordem estável após reconexão · `T-WS-1` sem `hello` em 10 s ⇒ fecha.
+
+**Aceite:** 3 navegadores entram e os 3 nomes aparecem no painel em ≤ 1 s.
+
+---
+
+## M5 — A pergunta: responder, fechar, parcial
+
+Escopo:
+- Evento `question` (enunciado + alternativas **sem gabarito**) com `endsAt` do servidor; `answer` com **toque alterável** (vale a última seleção, D-53/D-55); `lockOnFirstTap` quando ligado (V-10).
+- Fechamento por **tempo** ou **todos responderam** (D-50, tolerante a desconectados).
+- `reveal`: contagem por alternativa + correta + pontos do jogador (D-56); leaderboard top 5 + posição **só se `showLeaderboard`** (D-57).
+- Pontuação: portar `specs/reference/scoring.reference.ts` para `internal/session/scoring.go` com as 15 linhas da tabela de `07` §4.
+- Frontend jogador: timer visível (D-58), seleção destacada, tela de tempo esgotado; admin: prévia.
+
+**Testes:** `T-SC-1…15` · `T-SEC-1` varredura de frames (nunca vazar a correta antes do `reveal`) · `T-GAME-1` troca vale a última · `T-GAME-2` atraso além do grace recusado · `T-GAME-3` todos responderam ⇒ fecha antes.
+
+**Aceite:** `make test` verde com `T-SEC-1`; partida de 3 perguntas no navegador com parcial coerente.
+
+---
+
+## M6 — Finalização e arquivo de resultado
+
+Escopo:
+- Finalização automática e manual, **idempotente** (D-42), gravando
+  `results/<nome>.qqq.YYYYMMDD-HHIISS[-PARCIAL].md` conforme layout de `19` §3.1.
+- Ranking com **todos os participantes** (C-41) + estado (V-11) + desempate de `07` §6.
+- Colisão `-2`/`-3` (D-37/D-45); cria `results/` se faltar; erro visível ao admin se a escrita falhar (D-32).
+- Frontend: placar final do jogador; no painel, caminho do arquivo gravado.
+
+**Testes:** `T-RES-1` nome completo × parcial · `T-RES-2` idempotência · `T-RES-3` desconectado aparece com pontos e estado · `T-RES-4` nome saneado · `T-RES-5` sem permissão ⇒ erro e quiz **não** finalizado.
+
+**Aceite:** rodar uma partida, finalizar, `cat results/*.md` — formato bate com `19` §3.1.
+
+---
+
+## M7 — Polimento (mobile, acessibilidade, erros)
+
+Escopo:
+- Mobile real: 360 px sem scroll horizontal, alvo ≥ 44 px, alternativa ≥ 56 px.
+- Estados de UI obrigatórios (vazio/erro/offline/indisponível) em todas as telas.
+- a11y: foco visível, `aria-live` no timer/resultado, contraste AA (teste automatizado dos tokens), `prefers-reduced-motion`.
+- Microcopy pt-BR revisada.
+- Reconexão de verdade: derrubar o Wi-Fi do celular e voltar ao mesmo estado (D-46/D-51).
+
+**Aceite:** `make test-e2e` verde incluindo reconexão; Lighthouse mobile ≥ 90 (Performance/Acessibilidade) no lobby e na pergunta.
+
+---
+
+## M8 — Robustez: concorrência, carga, entrega
+
+Escopo:
+- Dois quizzes `enabled`/`running` simultâneos (C-27) com placares independentes.
+- Carga: **100 conexões WS** na mesma sala por 5 min; p95 de broadcast < 250 ms em LAN; zero panic.
+- `go test -race`, `golangci-lint` limpo, binários linux/amd64 + darwin/arm64 + windows/amd64.
+- README de uso (rodar, importar, jogar, onde ficam os resultados).
 
 **Aceite:**
 ```bash
-pnpm test            # todos os T-* acima verdes
-pnpm test:e2e        # E2E-1 e E2E-2 verdes (1 host + 3 jogadores)
+go test -race ./...        # verde
+make verify                # verde
+./bin/quaquaquiz -p 9100   # roteiro de 6 passos do README feito do zero
 ```
-- Partida de 3 perguntas completa do lobby ao pódio nos testes e2e.
-- Varredura de gabarito (`T-SEC-3`) verde.
-- Reconexão: fechar aba, reabrir pelo PIN, score e `answeredCurrent` corretos.
+Tag **`v0.1.0`**.
 
 ---
 
-## M5 — Relatórios e exportação
-
-Requisitos: R-REP-01..04, `specs/05` §8.
-
-Escopo:
-- `GET /sessions` (histórico paginado), `GET /sessions/:id/results`, `GET /sessions/:id/export.csv`.
-- Cálculo de ranking com desempate de `specs/07` §6; stats por pergunta; `avgElapsedMs`.
-- Web: `/app/sessions` (tabela + filtros), `/app/sessions/:id/results` (ranking, gráfico de barras
-  por pergunta, distribuição por alternativa), botão de exportação.
-- Dashboard `/app` com contadores e sessões recentes.
-
-**Aceite:**
-- CSV abre no LibreOffice/Excel pt-BR com acentos corretos (BOM + `;`), uma coluna por pergunta,
-  valores `ACERTO`/`ERRO`/vazio.
-- Relatório de sessão ativa retorna 403 `SESSION_NOT_FINISHED`.
-- `Σ answers.points_awarded === participants.score` no relatório (teste de consistência §5).
-
----
-
-## M6 — Modo assíncrono
-
-Requisitos: R-ASYNC-01..05, `specs/05` §7, `specs/08` §5.
-
-Escopo:
-- `POST /sessions/async`, `GET /a/:code`, `/start`, `/answers`, `/finish`.
-- `speedScoring` forçado a `false`; sem gabarito até `finish`; revisão final com explicação.
-- Regras de `expiresAt`, `maxResponses`, idempotência por pergunta.
-- Web: `/a/:code` → `/a/:code/quiz` → `/a/:code/done`; gerador de link + QR no app.
-- `E2E-4`.
-
-**Aceite:**
-- Link funciona em navegador anônimo; resposta não pode ser refeita; revisão mostra gabarito só no fim.
-- Link expirado → 410 `LINK_EXPIRED` com tela amigável.
-- `maxResponses` atingido → 409 com mensagem correta.
-
----
-
-## M7 — Administração e auditoria
-
-Requisitos: R-ADM-01..03.
-
-Escopo:
-- Rotas `/admin/*`, `audit_log` nas ações sensíveis, `/app/admin/users` (tabela, criar host,
-  ativar/desativar, bloqueio do último admin).
-- Configurações da instância (nome exibido no cabeçalho e no lobby; logo opcional via upload).
-
-**Aceite:**
-- Admin cria host, host loga e vê só os próprios quizzes.
-- Desativar o último admin → 409 `LAST_ADMIN`.
-- Ações sensíveis aparecem em `audit_log` (teste verifica 3 registros após o fluxo).
-
----
-
-## M8 — Polimento, acessibilidade e i18n
-
-Requisitos: R-PLAT-01..05, `specs/08` §6–§9, `specs/09`.
-
-Escopo:
-- Todos os estados de UI (§6 de `specs/08`) em todas as telas; checklist §9 cumprido.
-- Rota dev `/app/_design` com o manual vivo de componentes.
-- Auditoria de acessibilidade: `axe-core` no e2e (0 violações `critical`/`serious`), navegação por
-  teclado testada, `prefers-reduced-motion`.
-- i18n: extrair strings para `lib/i18n/pt-BR.ts` com `t('chave')` (sem biblioteca pesada; mapa tipado).
-- Performance: code-splitting por rota, imagens com `loading="lazy"` e proporção reservada; Lighthouse
-  mobile ≥ 90 em Performance/Acessibilidade na home e no editor.
-
-**Aceite:**
-- `pnpm test:e2e` inclui checagem de axe sem violações graves.
-- Nenhuma string solta em inglês na UI (teste varre `src/**/*.tsx` por literais de texto fora de
-  `i18n`).
-- Lighthouse ≥ 90 (relatório anexado no PR).
-
----
-
-## M9 — Empacotamento, carga e entrega
-
-Requisitos: R-PLAT-03/04, `specs/12` §6–§8, `specs/01` §4.
-
-Escopo:
-- `docker/Dockerfile` multi-stage + `docker-compose.yml` + `Caddyfile`; entrypoint com migração sob
-  advisory lock; volume de uploads; healthchecks.
-- `scripts/load/live-200.js` (k6): 1 host + 200 jogadores, 10 perguntas, thresholds
-  `p95 question_started < 250 ms`, erros < 0,5%.
-- README de instalação (quickstart + backup/restore) validado numa máquina limpa (ou container
-  limpo).
-- Tag `v1.0.0`.
-
-**Aceite (a demo de `specs/01` §4 inteira):**
-```bash
-docker compose up -d --build
-curl -s localhost:3000/health          # {"status":"ok","db":"up"}
-pnpm test:load                          # thresholds verdes com 200 jogadores
-# roteiro manual de 7 passos de specs/01 §4 concluído e registrado em PROGRESS.md
-```
-- Nenhuma chamada de rede externa durante uma sessão (DevTools Network em branco para hosts
-  externos).
-- Restore de backup em instância limpa recupera sessões e relatórios.
-
----
-
-## Resumo de dependências
+## Dependências
 
 ```
-M0 ──► M1 ──► M2 ──► M3 ──► M4 ──► M5 ──► M7 ──► M8 ──► M9
-                        └──► M6 ──┘
+M0 ─► M1 ─► M2 ─► M3 ─► M4 ─► M5 ─► M6 ─► M7 ─► M8
 ```
 
-M6 pode rodar em paralelo a M5/M7 se M4 estiver fechada. M8 e M9 exigem todo o resto.
+## Specs por milestone
+
+| Milestone | Specs |
+|---|---|
+| M0 | `02`, `17` §1, `16` |
+| M1 | `18` |
+| M2 | `17` §2–§3, `18` §2.4 |
+| M3 | `17` §4–§6, `19` §1–§2 |
+| M4 | `20` §1–§3, `19` §1 |
+| M5 | `07`, `20` §3–§4, `18` §2.2 |
+| M6 | `19` §3 (inclui §3.1), `20` §4 |
+| M7 | `09`, `20` §3, `08` §6 |
+| M8 | `02` §3–§5, este doc |

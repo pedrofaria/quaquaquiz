@@ -1,158 +1,167 @@
 # AGENTS.md — Contrato de execução do quaquaquiz
 
 > **Leia este arquivo inteiro antes de escrever qualquer linha de código.**
-> Você é o agente de implementação deste repositório. Este arquivo é o contrato:
-> ele diz *o que construir*, *em que ordem*, *com que regras* e *como provar que ficou pronto*.
-> Toda especificação detalhada vive em [`specs/`](./specs/INDEX.md). **A spec é a fonte da verdade —
-> não esteja com ela; em caso de dúvida, ela ganha do seu instinto.**
+> Você é o agente de implementação deste repositório. Este arquivo diz *o que construir*, *em que
+> ordem*, *com que regras* e *como provar que ficou pronto*.
+> A especificação detalhada vive em [`specs/`](./specs/INDEX.md). **Em conflito, a spec vence o seu
+> instinto.**
 
 ---
 
 ## 1. Missão
 
-Construir **quaquaquiz**: uma plataforma de quiz *all-in-one* single-tenant, self-hosted, que
-permite (a) criar quizzes, (b) rodar partidas **ao vivo** estilo Kahoot (host + jogadores, PIN de
-entrada, placar em tempo real) e (c) aplicar quizzes **assíncronos** por link, com relatórios e
-exportação de resultados.
+Construir **quaquaquiz**: uma plataforma de quiz **em um único binário**, sem banco de dados, sem
+configuração, que roda no computador do apresentador e é jogada pelo celular da turma.
 
-Não é um SaaS multi-tenant. Não é um app desktop. É **uma instância web por cliente** (escola,
-igreja, empresa), distribuída como uma imagem Docker.
+- O **quiz é um arquivo** `*.qqq.yaml` que a pessoa edita à mão (ou pela UI).
+- O **resultado é um arquivo** `.md` em `results/`, só para registro.
+- O **estado da partida vive na memória** do processo: reiniciou, partida perdida — e isso é
+  aceito por decisão de produto.
+- O **painel de administração** é acessado por um link com token aleatório impresso no terminal a
+  cada boot. Não existe conta, senha, login nem banco de usuários.
+
+Não é SaaS, não é multi-tenant, não tem Docker obrigatório, não tem telemetria.
 
 ## 2. Ordem de leitura obrigatória
 
 | # | Documento | Por que ler |
-|---|-----------|-------------|
-| **0** | [`specs/16-project-constraints.md`](./specs/16-project-constraints.md) | **As restrições duras: binário único, tudo em memória, quiz em YAML, resultado em MD, frontend mobile.** Em conflito, este doc vence todos os outros. |
-| 1 | [`specs/INDEX.md`](./specs/INDEX.md) | Mapa de tudo que existe e qual doc responde qual pergunta |
-| 2 | [`specs/00-vision-and-goals.md`](./specs/00-vision-and-goals.md) · [`specs/01-mvp-scope.md`](./specs/01-mvp-scope.md) | O que entra, o que **não** entra |
-| 3 | [`specs/02-architecture.md`](./specs/02-architecture.md) | Stack travada, layout de pastas, processos |
-| 4 | [`specs/03-domain-model.md`](./specs/03-domain-model.md) · [`specs/04-data-model.md`](./specs/04-data-model.md) | Entidades, invariantes, schema SQL |
-| 5 | [`specs/05-api-rest.md`](./specs/05-api-rest.md) + [`specs/openapi.yaml`](./specs/openapi.yaml) | Contrato HTTP |
-| 6 | [`specs/06-realtime-protocol.md`](./specs/06-realtime-protocol.md) | Contrato WebSocket (crítico: não vazar gabarito) |
-| 7 | [`specs/07-scoring.md`](./specs/07-scoring.md) | Regra de pontuação — implemente como função pura testada |
-| 8 | [`specs/08-ux-flows.md`](./specs/08-ux-flows.md) · [`specs/09-design-system.md`](./specs/09-design-system.md) | Telas, estados, tokens visuais |
-| 9 | [`specs/10-security.md`](./specs/10-security.md) | Requisitos não negociáveis |
-| 10 | [`specs/11-testing.md`](./specs/11-testing.md) · [`specs/12-dev-environment.md`](./specs/12-dev-environment.md) | Como testar e como rodar |
-| 11 | [`specs/13-roadmap.md`](./specs/13-roadmap.md) | **Sua fila de trabalho** (M0 → M9) |
-| 12 | [`specs/14-decisions-adr.md`](./specs/14-decisions-adr.md) · [`specs/PROGRESS.md`](./specs/PROGRESS.md) | Decisões já tomadas (não reabra) e seu checklist de progresso |
+|---|---|---|
+| **0** | [`specs/16-project-constraints.md`](./specs/16-project-constraints.md) | **As restrições duras (R1–R7): binário único, tudo em memória, YAML, MD, mobile.** Em conflito, este doc vence todos. |
+| 1 | [`specs/INDEX.md`](./specs/INDEX.md) | Mapa "pergunta → documento" |
+| 2 | [`specs/02-architecture.md`](./specs/02-architecture.md) | Stack travada (Go + Vue/Vite + `go:embed`), layout, regras de dependência |
+| 3 | [`specs/18-quiz-yaml-format.md`](./specs/18-quiz-yaml-format.md) | Schema do `.qqq.yaml` (v0), id do quiz, validações |
+| 4 | [`specs/17-server-and-admin.md`](./specs/17-server-and-admin.md) | Boot (porta/token), descoberta de quizzes, telas do painel, importar/criar |
+| 5 | [`specs/19-quiz-lifecycle.md`](./specs/19-quiz-lifecycle.md) | Estados `loaded/enabled/running/finished`, fluxo do admin, **formato do `.md` de resultado** |
+| 6 | [`specs/20-player-flow.md`](./specs/20-player-flow.md) | Fluxo do jogador: entrada, cookie, lobby, pergunta, parcial, final |
+| 7 | [`specs/05-api-rest.md`](./specs/05-api-rest.md) + [`specs/openapi.yaml`](./specs/openapi.yaml) | Superfície HTTP + eventos WS + erros `problem+json` |
+| 8 | [`specs/07-scoring.md`](./specs/07-scoring.md) | Fórmula da pontuação — com referência executável em `specs/reference/` |
+| 9 | [`specs/09-design-system.md`](./specs/09-design-system.md) | Tokens e componentes (Nuxt UI), mobile-first |
+| 10 | [`specs/11-testing.md`](./specs/11-testing.md) | Catálogo de testes obrigatórios (`T-QV-*`, `T-ADM-*`, `T-SEC-*`, …) |
+| 11 | [`specs/13-roadmap.md`](./specs/13-roadmap.md) | **Sua fila de trabalho** (M0 → M8) |
+| 12 | [`specs/21-v0-decisions.md`](./specs/21-v0-decisions.md) · [`specs/PROGRESS.md`](./specs/PROGRESS.md) | Defaults adotados e seu checklist de progresso |
+
+Docs `00`–`15` marcados **SUPERADO** e tudo em `specs/archive/` são o draft antigo (Node/Postgres).
+**Não implemente nada deles**; consulte só para histórico.
 
 ## 3. Regras de ouro (invioláveis)
 
-1. **Spec primeiro.** Se a spec não cobre algo, você decide — mas **registra** em `specs/14-decisions-adr.md` (ADR numerado) antes de codar. Se a lacuna impedir trabalho (ex.: escolha que muda o schema), pare e pergunte ao humano.
-2. **Nunca reabra decisão marcada como `Aceito`** nos ADRs. Reabrir = reescrever a spec inteira.
-3. **TDD de verdade.** Para cada milestone: escreva o teste que falha → veja falhar → implemente → veja passar. Não escreva teste depois para "cobrir".
-4. **Nunca vaze gabarito.** Nenhuma resposta correta (`isCorrect`, `correctChoiceIds`) pode sair do servidor antes do evento `question_closed`. Isso é bug de segurança, não de UX. Ver `specs/06` §4 e `specs/10` §5.
-5. **Servidor é a autoridade de tempo e pontuação.** Cliente só envia `choiceIds` + o servidor mede `elapsedMs` com seu próprio relógio. Nunca confie em timestamp do cliente.
-6. **Valide em toda borda** com Zod (`packages/shared`). Tipos TS não são validação.
-7. **Migrações são forward-only.** Nunca edite uma migração já commitada; crie uma nova.
-8. **Sem segredos no repo.** Nada de chave, senha ou token em código, teste ou fixture. Use `.env` (nunca commitado) e `.env.example`.
-9. **Sem dependência nova sem justificativa.** Toda dependência precisa de linha no ADR (o que resolve, por que não stdlib). Prefira o que já está em `specs/02` §3.
-10. **Escopo é lei.** Se não está em `specs/01-mvp-scope.md`, não implemente. Anote como ideia em `specs/01` §6 ("backlog pós-MVP").
-11. **Deixe o repo sempre verde.** `pnpm verify` precisa passar antes de cada commit. Nunca commite estado quebrado.
-12. **Uma milestone por vez.** Não comece M(n+1) com checklist de M(n) incompleto.
+1. **Spec primeiro.** Se a spec não cobre algo, decida e **registre um ADR** em
+   `specs/14-decisions-adr.md` (novos ADRs começam em `ADR-0100`). Se a lacuna muda contrato
+   público, arquivo em disco ou segurança, **pare e pergunte**.
+2. **Nunca reabra decisão do dono do produto** registrada em `specs/21` ou `specs/CAPTURE.md`.
+3. **TDD de verdade.** Teste que falha → implementação mínima → refactor. Teste depois é cobertura,
+   não desenvolvimento.
+4. **Nunca vaze o gabarito.** A alternativa correta só existe no servidor até o evento `reveal`.
+   Nenhum JSON/HTTP/WS antes disso pode conter o índice correto. É bug de segurança, não de UX
+   (`05` §7, teste `T-SEC-1`).
+5. **Servidor é a autoridade.** Ele mede o tempo (`endsAt`), decide quando fecha a pergunta, calcula
+   pontos. O cliente só escolhe um índice. Nunca confie em dado de tempo do cliente.
+6. **Valide na borda.** Todo YAML lido, todo JSON recebido e todo nome de jogador passa por validação
+   que devolve erro com **caminho** (`questions[2].correct`). `panic` nunca é resposta.
+7. **Arquivos são contrato.** `*.qqq.yaml` é lido e escrito de forma estável (round-trip);
+   `results/*.md` é escrito **uma vez** e nunca reescrito.
+8. **Sem segredos no repo.** Nem token, nem senha, nem nome real de pessoa em teste.
+9. **Sem dependência nova sem ADR.** O servidor deve caber em `net/http` + `yaml.v3` + websocket.
+   Frontend: Vue + Nuxt UI + `qrcode`. Qualquer outra precisa de justificativa curta.
+10. **Escopo é lei.** Se não está em `specs/16`/`17`/`18`/`19`/`20`, não implemente — anote como
+    ideia no backlog do `13`.
+11. **Nunca commite vermelho.** `make verify` verde antes de cada commit.
+12. **Uma milestone por vez.** Não comece M(n+1) com M(n) aberta.
 
-## 4. Loop de trabalho (siga sempre)
+## 4. Loop de trabalho
 
 ```
-1. Abra specs/PROGRESS.md → ache a primeira milestone com caixas abertas.
-2. Leia os docs citados na milestone (não invente; leia).
-3. Escreva/atualize o checklist fino da milestone dentro de PROGRESS.md.
-4. Para cada item: teste falhando → implementação mínima → refactor.
-5. Rode `pnpm verify` (lint + typecheck + test + build).
-6. Rode a verificação funcional da milestone (comando descrito nela).
-7. Commit Conventional Commits escopado: `feat(scoring): pontos por velocidade`.
-8. Marque os checkboxes em PROGRESS.md e registre 1 linha em "Log".
-9. Repita até a milestone fechar. Só então vá para a próxima.
+1. Abra specs/PROGRESS.md → primeira milestone com caixas abertas.
+2. Leia os docs citados na §"Specs por milestone" de specs/13.
+3. Quebre a milestone em passos atômicos e escreva-os no PROGRESS.md.
+4. Para cada passo: teste falhando → implementação mínima → refactor.
+5. make verify
+6. Rode o aceite funcional da milestone (comando + saída esperada).
+7. Commit Conventional Commits escopado: feat(quiz): valida índice de correct.
+8. Marque as caixas, escreva 1 linha no Log do PROGRESS.md.
+9. Só então a próxima milestone.
 ```
 
-> ⚠️ **A tabela da §5 é do draft (pnpm/Node) e está em revisão** enquanto a linguagem do binário
-> (P-01) não for decidida. O contrato que não muda: existir **um** comando de build que gera **um
-> arquivo binário** e um alvo de teste que roda tudo local — sem serviço externo, sem banco.
+**Branching:** `main` protegida por convenção. Trabalhe em `feat/m<N>-<slug>`; merge só com
+`make verify` verde e revisão.
 
-**Branching:** `main` é protegida por convenção. Trabalhe em `feat/m<N>-<slug>`; merge em `main` só com `pnpm verify` verde e revisão (humano ou agente revisor).
-
-## 5. Comandos (contrato de interface com o dev humano)
-
-Estes comandos **devem existir e funcionar** a partir da raiz — a milestone M0 os cria.
-Não renomeie, não mude a semântica:
+## 5. Comandos (contrato com o humano — M0 cria, ninguém renomeia)
 
 | Comando | Efeito |
 |---|---|
-| `pnpm install` | Instala todo o workspace |
-| `pnpm dev` | Sobe Postgres (docker) + server (3000) + web (5173) com hot reload |
-| `pnpm build` | Build de produção (web → `apps/web/dist`, server → `apps/server/dist`) |
-| `pnpm start` | Roda o build de produção (server serve API + SPA + WS em :3000) |
-| `pnpm test` | Testes unitários e de integração (Vitest) |
-| `pnpm test:e2e` | Playwright (partida ao vivo com 3 jogadores) |
-| `pnpm lint` | ESLint + Prettier check |
-| `pnpm typecheck` | `tsc --noEmit` em todos os pacotes |
-| `pnpm verify` | `lint && typecheck && test && build` — **o portão** |
-| `pnpm db:migrate` | Aplica migrações Drizzle |
-| `pnpm db:generate` | Gera migração a partir do schema |
-| `pnpm db:seed` | Seed de dev (1 admin, 1 host, 2 quizzes demo) |
-| `pnpm db:reset` | Drop + migrate + seed (só dev) |
+| `make dev` | Vite (`:5173`, proxy `/api` e `/ws`) + `go run ./cmd/qq` |
+| `make build` | frontend → `web/dist`, depois `go build -o bin/quaquaquiz ./cmd/qq` (**um** arquivo) |
+| `make run` | executa `./bin/quaquaquiz` |
+| `make test` | `go test ./...` + `pnpm test` |
+| `make test-e2e` | Playwright contra o binário real |
+| `make lint` | `golangci-lint run` + `pnpm lint` |
+| `make typecheck` | `go vet ./...` + `vue-tsc --noEmit` (depois do build — ver `02` §4) |
+| `make verify` | `lint` → `typecheck` → `test` → `build` — **o portão** |
+| `make fmt` | `gofmt -l -w .` + `pnpm format` |
 
-## 6. Definição de Pronto (DoD) — vale para *qualquer* item
+`make build` **precisa** produzir um binário que roda sozinho: sem Node, sem `web/dist` ao lado, sem
+variável de ambiente obrigatória.
 
-Um item só está pronto quando **todos** são verdadeiros:
+## 6. Definição de Pronto (vale para qualquer item)
 
-- [ ] Existe teste automatizado que falharia se a funcionalidade fosse removida (unitário ou integração).
-- [ ] A funcionalidade foi exercitada de ponta a ponta (e2e ou script manual registrado no Log do PROGRESS.md).
-- [ ] Entrada validada com Zod; erros retornam o formato `problem+json` de `specs/05` §3.
-- [ ] Autorização checada no servidor (não só escondida na UI) — ver `specs/10` §4.
-- [ ] Nenhum dado sensível em log, resposta ou mensagem WS.
-- [ ] `pnpm verify` verde.
-- [ ] Docs tocadas foram atualizadas (se você mudou comportamento, a spec muda junto no mesmo commit).
+- [ ] Existe teste que falharia se a funcionalidade fosse removida.
+- [ ] Foi exercitado de ponta a ponta (e2e ou roteiro registrado no Log do PROGRESS.md).
+- [ ] Entrada validada; erro no formato `problem+json` com `code` estável (`05` §3).
+- [ ] Gabarito não vaza antes do `reveal` (se tocou no fluxo de pergunta).
+- [ ] Nada de token/nome/IP em log.
+- [ ] `make verify` verde.
+- [ ] Specs atualizadas no mesmo commit, se o comportamento mudou.
 - [ ] PROGRESS.md atualizado.
 
-## 7. Layout do repositório (destino — M0 cria)
+## 7. Layout do repositório (M0 cria)
 
 ```
 quaquaquiz/
-├── AGENTS.md                 # ESTE arquivo — o único contrato (fonte de verdade de processo)
-├── CLAUDE.md                 # ponteiro de 6 linhas para AGENTS.md (harness do Claude Code)
-├── README.md                # visão humana + quickstart
-├── IDEA.md                  # ideia original (não editar)
-├── specs/                   # ← a fonte da verdade
-├── apps/
-│   ├── server/              # Fastify: REST + WS + estáticos em prod
-│   │   └── src/{http,realtime,domain,infra,config}
-│   └── web/                 # React 19 + Vite (SPA)
-│       └── src/{routes,features,components,lib,styles}
-├── packages/
-│   ├── shared/              # Zod schemas, tipos WS, scoring puro, constantes
-│   └── db/                  # schema Drizzle + migrações + seed
-├── e2e/                     # Playwright
-├── docker/                  # Dockerfile, compose, Caddyfile
-└── scripts/                 # utilitários (reset, load-test k6)
+├── AGENTS.md              # ESTE arquivo — o contrato
+├── CLAUDE.md              # ponteiro para AGENTS.md
+├── README.md              # visão humana + uso
+├── Makefile               # os comandos da §5
+├── cmd/qq/main.go         # entrada: flags, boot, shutdown
+├── internal/
+│   ├── config/            # flags, varredura de portas, IP da LAN
+│   ├── quiz/              # parse/validação/escrita do .qqq.yaml
+│   ├── session/           # estado em memória: sala, respostas, scoring, ranking
+│   ├── result/            # gera o .md de resultado
+│   ├── httpapi/           # rotas, handlers, erros problem+json
+│   └── admin/             # token, descoberta de quizzes, id
+├── web/                   # frontend Vue + Vite; `web/dist` embutido por go:embed
+│   └── src/{pages,components,lib,styles}
+├── e2e/                   # Playwright
+├── scripts/               # carga, cobertura
+└── specs/                 # ← a fonte da verdade
 ```
 
-## 8. Guardrails de segurança do agente (o que você NÃO faz)
+## 8. Guardrails (o que você NÃO faz)
 
-- Não roda `git push --force`, `git reset --hard` em branch compartilhada, nem apaga migrações.
-- Não desativa testes, `skip`, `only`, nem afrouxa thresholds de cobertura para "passar".
-- Não instala pacote com postinstall suspeito, nem baixa binário de URL não oficial.
-- Não cria seed com dados reais de pessoas.
-- Não faz chamada de rede externa obrigatória em runtime do app (sem telemetria, sem CDN de fonte, sem Google Fonts) — o alvo é self-hosted possivelmente offline.
-- Não imprime `.env` em log/PR.
-- Não implementa pagamento, multi-tenant, SSO, app mobile, IA de geração de perguntas (fora do MVP).
+- Não adiciona banco, fila, cache externo, Docker obrigatório ou telemetria (R1–R7).
+- Não cria login, senha ou conta: o token de boot é a única identidade do admin.
+- Não desativa teste, não usa `t.Skip` sem issue, não afrouxa cobertura.
+- Não faz requisição de rede externa em runtime (sem CDN, sem Google Fonts, sem analytics).
+- Não baixa binário de URL não oficial; não instala pacote com postinstall suspeito.
+- Não usa `git push --force` nem reescreve histórico em branch compartilhada.
+- Não imprime `.env`, token ou caminho absoluto de usuário em log/PR.
 
 ## 9. Quando travar
 
-1. Releia a spec do tópico (a resposta quase sempre está lá).
-2. Procure em `specs/14-decisions-adr.md` — talvez já foi decidido.
+1. Releia a spec do tópico — a resposta quase sempre está lá.
+2. Procure em `specs/14-decisions-adr.md` e em `specs/21-v0-decisions.md`.
 3. **Não bloqueante** → decida, escreva o ADR, siga.
-4. **Bloqueante** (muda contrato público, schema ou segurança) → pare e pergunte ao humano com uma pergunta fechada e sua recomendação.
-5. Nunca "finja" que passou: se um teste falha por motivo ambiental, reporte o erro exato.
+4. **Bloqueante** (contrato, arquivo em disco, segurança) → pare e pergunte com uma pergunta fechada
+   e sua recomendação.
+5. Nunca "finja" que passou: teste que falha por ambiente deve ser reportado com o erro exato.
 
 ---
 
 ## 10. `specs/CAPTURE.md` não é spec
 
-`specs/CAPTURE.md` é o caderno de descoberta (falas do dono do produto, ainda sem requisito).
-**Você não implementa nada a partir dele** e não o considera fonte de verdade. Uma ideia só é
-acionável quando aparece como `R-xx` num documento numerado de `specs/`. Se encontrar algo lá que
-precisa existir, pare e pergunte — não "adiante" a decisão por conta própria.
+É o caderno de descoberta (falas do dono do produto). **Não implemente nada a partir dele.** Uma ideia
+só é acionável quando aparece num doc numerado de `specs/`. Se encontrar algo lá que precisa existir,
+pergunte — não decida sozinho.
 
 ---
 

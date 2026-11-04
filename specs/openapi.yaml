@@ -1,51 +1,35 @@
 openapi: 3.0.3
 info:
   title: quaquaquiz API
-  version: 1.0.0
+  version: 0.1.0
   license:
     name: AGPL-3.0
     url: https://www.gnu.org/licenses/agpl-3.0.html
   description: |
-    Contrato REST do quaquaquiz (single-tenant, self-hosted).
-    Detalhes de regra de negócio: `specs/05-api-rest.md`. Tempo real: `specs/06-realtime-protocol.md`.
-    Erros seguem RFC 9457 (`application/problem+json`) com `code` estável.
+    Superfície HTTP mínima do quaquaquiz (v0): binário único, tudo em memória, quiz em YAML,
+    resultado em Markdown. Sem contas — o painel usa um token de boot.
+    Regras: `specs/05-api-rest.md`. Tempo real: `specs/05` §7 + `specs/20-player-flow.md`.
 servers:
-  - url: /api/v1
-    description: mesma origem (produção)
-  - url: http://localhost:5173/api/v1
-    description: dev via proxy do Vite
+  - url: /
+    description: mesma origem (o binário serve API, SPA e WS)
 
 tags:
-  - name: auth
-    description: Registro, login, logout e troca de senha (cookie de sessão + CSRF).
-  - name: quizzes
-    description: Autoria de quizzes — sempre escopada ao dono (ou admin).
-  - name: questions
-    description: Perguntas e alternativas de um quiz.
-  - name: sessions
-    description: Abertura e controle de sessões ao vivo (PIN) e assíncronas (join code).
-  - name: play
-    description: Área pública do participante (PIN + apelido, sem login).
-  - name: async
-    description: Aplicação assíncrona por link público.
-  - name: reports
-    description: Ranking, estatísticas por pergunta e exportação CSV.
+  - name: system
+    description: Saúde do processo.
+  - name: player
+    description: Área pública do jogador (sem login; identidade vem do cookie).
   - name: admin
-    description: Gestão de usuários e configurações da instância (role admin).
-  - name: uploads
-    description: Envio de imagens (validação por magic bytes + re-encode WebP).
-  - name: health
-    description: Liveness/readiness para o container e o proxy.
+    description: Painel de administração — exige token de boot.
 
 security:
-  - sessionCookie: []
+  - adminToken: []
 
 paths:
-  /health:
+  /healthz:
     get:
-      tags: [health]
+      tags: [system]
+      summary: Saúde do processo
       security: []
-      summary: Liveness e readiness
       responses:
         "200":
           description: Operacional
@@ -53,42 +37,45 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, db, version]
+                required: [status]
                 properties:
                   status: { type: string, enum: [ok] }
-                  db: { type: string, enum: [up] }
                   version: { type: string }
-                  uptimeSec: { type: integer }
-        "503":
-          description: Banco indisponível
+
+  /api/q/{id}:
+    parameters:
+      - $ref: "#/components/parameters/QuizId"
+    get:
+      tags: [player]
+      security: []
+      summary: Metadados públicos do quiz (404 quando não habilitado)
+      responses:
+        "200":
+          description: OK
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  status: { type: string, enum: [degraded] }
-                  db: { type: string, enum: [down] }
+              schema: { $ref: "#/components/schemas/PublicQuizMeta" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
-  /auth/register:
+  /api/q/{id}/join:
+    parameters:
+      - $ref: "#/components/parameters/QuizId"
     post:
-      tags: [auth]
+      tags: [player]
       security: []
-      summary: Cria conta (fechado para anônimos quando ALLOW_REGISTER=false)
+      summary: Entra na partida (cria participante e cookie httpOnly)
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [email, password, displayName]
+              required: [name]
               properties:
-                email: { type: string, format: email }
-                password: { type: string, minLength: 10, maxLength: 200 }
-                displayName: { type: string, minLength: 2, maxLength: 60 }
-                role: { $ref: "#/components/schemas/UserRole" }
+                name: { type: string, minLength: 2, maxLength: 20 }
       responses:
-        "201":
-          description: Conta criada e sessão iniciada
+        "200":
+          description: Dentro da partida
           headers:
             Set-Cookie:
               schema: { type: string }
@@ -96,912 +83,238 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [user]
+                required: [participantId, quizId, name, state]
                 properties:
-                  user: { $ref: "#/components/schemas/User" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409":
-          description: E-mail já cadastrado
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
+                  participantId: { type: string, format: uuid }
+                  quizId: { type: integer, example: 4821 }
+                  name: { type: string }
+                  state: { $ref: "#/components/schemas/QuizState" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Validation" }
-
-  /auth/login:
-    post:
-      tags: [auth]
-      security: []
-      summary: Autentica e abre sessão
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email, password]
-              properties:
-                email: { type: string, format: email }
-                password: { type: string }
-      responses:
-        "200":
-          description: Autenticado
-          headers:
-            Set-Cookie:
-              schema: { type: string }
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [user]
-                properties:
-                  user: { $ref: "#/components/schemas/User" }
-        "401":
-          description: Credenciais inválidas (resposta idêntica para e-mail inexistente)
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
-  /auth/logout:
-    post:
-      tags: [auth]
-      summary: Revoga a sessão atual
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      responses:
-        "204": { description: Sessão revogada }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-
-  /auth/me:
+  /api/admin/quizzes:
     get:
-      tags: [auth]
-      summary: Usuário autenticado
+      tags: [admin]
+      summary: Lista os quizzes encontrados no diretório
+      parameters:
+        - $ref: "#/components/parameters/TokenQuery"
       responses:
         "200":
-          description: OK
+          description: Lista
           content:
             application/json:
               schema:
                 type: object
-                required: [user]
-                properties:
-                  user: { $ref: "#/components/schemas/User" }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-
-  /auth/password:
-    post:
-      tags: [auth]
-      summary: Troca a senha e revoga as outras sessões
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [currentPassword, newPassword]
-              properties:
-                currentPassword: { type: string }
-                newPassword: { type: string, minLength: 10, maxLength: 200 }
-      responses:
-        "204": { description: Senha alterada }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-        "422": { $ref: "#/components/responses/Validation" }
-
-  /quizzes:
-    get:
-      tags: [quizzes]
-      summary: Lista quizzes do usuário
-      parameters:
-        - { name: q, in: query, schema: { type: string } }
-        - { name: archived, in: query, schema: { type: boolean, default: false } }
-        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
-        - { name: sort, in: query, schema: { type: string, example: "-updatedAt" } }
-      responses:
-        "200":
-          description: Página de quizzes
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items, page, pageSize, total]
+                required: [items]
                 properties:
                   items:
                     type: array
-                    items: { $ref: "#/components/schemas/QuizSummary" }
-                  page: { type: integer }
-                  pageSize: { type: integer }
-                  total: { type: integer }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
+                    items: { $ref: "#/components/schemas/QuizListItem" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
-      tags: [quizzes]
-      summary: Cria quiz
+      tags: [admin]
+      summary: Cria um quiz novo (arquivo com uma pergunta em branco)
       parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
+        - $ref: "#/components/parameters/TokenQuery"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/QuizCreate" }
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 3, maxLength: 120 }
       responses:
         "201":
           description: Criado
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/QuizDetail" }
+              schema: { $ref: "#/components/schemas/Quiz" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/Validation" }
 
-  /quizzes/{quizId}:
+  /api/admin/quizzes/{id}:
     parameters:
       - $ref: "#/components/parameters/QuizId"
+      - $ref: "#/components/parameters/TokenQuery"
     get:
-      tags: [quizzes]
-      summary: Quiz completo (inclui gabarito — só para o dono/admin)
+      tags: [admin]
+      summary: Quiz completo, com gabarito (visão do painel)
       responses:
         "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/QuizDetail" }
+              schema: { $ref: "#/components/schemas/Quiz" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-    patch:
-      tags: [quizzes]
-      summary: Atualiza quiz (parcial)
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/QuizCreate" }
-      responses:
-        "200":
-          description: Atualizado
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/QuizDetail" }
-        "422": { $ref: "#/components/responses/Validation" }
-    delete:
-      tags: [quizzes]
-      summary: Arquiva o quiz (hard delete só para admin com ?hard=true)
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-        - { name: hard, in: query, schema: { type: boolean, default: false } }
-      responses:
-        "204": { description: Arquivado/removido }
-
-  /quizzes/{quizId}/duplicate:
-    parameters:
-      - $ref: "#/components/parameters/QuizId"
-    post:
-      tags: [quizzes]
-      summary: Duplica o quiz inteiro
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      responses:
-        "201":
-          description: Cópia criada
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/QuizDetail" }
-
-  /quizzes/{quizId}/validate:
-    parameters:
-      - $ref: "#/components/parameters/QuizId"
-    get:
-      tags: [quizzes]
-      summary: Diz se o quiz pode ser publicado e por quê
-      responses:
-        "200":
-          description: Resultado da validação
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [publishable, errors]
-                properties:
-                  publishable: { type: boolean }
-                  errors:
-                    type: array
-                    items:
-                      type: object
-                      required: [path, message]
-                      properties:
-                        questionId: { type: string, format: uuid }
-                        path: { type: string, example: "questions[0].choices" }
-                        message: { type: string }
-
-  /quizzes/{quizId}/questions:
-    parameters:
-      - $ref: "#/components/parameters/QuizId"
-    post:
-      tags: [questions]
-      summary: Cria pergunta com alternativas (transacional)
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/QuestionCreate" }
-      responses:
-        "201":
-          description: Pergunta criada
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Question" }
-        "422": { $ref: "#/components/responses/Validation" }
-
-  /quizzes/{quizId}/questions/order:
-    parameters:
-      - $ref: "#/components/parameters/QuizId"
     put:
-      tags: [questions]
-      summary: Reordena perguntas
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
+      tags: [admin]
+      summary: Grava o quiz no arquivo .qqq.yaml (backup .bak; só em estado loaded)
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [questionIds]
-              properties:
-                questionIds:
-                  type: array
-                  items: { type: string, format: uuid }
-      responses:
-        "204": { description: Reordenado }
-        "422": { $ref: "#/components/responses/Validation" }
-
-  /questions/{questionId}:
-    parameters:
-      - $ref: "#/components/parameters/QuestionId"
-    patch:
-      tags: [questions]
-      summary: Atualiza pergunta
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/QuestionCreate" }
+            schema: { $ref: "#/components/schemas/Quiz" }
       responses:
         "200":
-          description: Atualizada
+          description: Gravado e relido do disco
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Question" }
-    delete:
-      tags: [questions]
-      summary: Remove pergunta e reindexa posições
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      responses:
-        "204": { description: Removida }
-
-  /questions/{questionId}/choices:
-    parameters:
-      - $ref: "#/components/parameters/QuestionId"
-    put:
-      tags: [questions]
-      summary: Substitui o conjunto de alternativas
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [choices]
-              properties:
-                choices:
-                  type: array
-                  minItems: 2
-                  maxItems: 6
-                  items: { $ref: "#/components/schemas/ChoiceInput" }
-      responses:
-        "200":
-          description: Alternativas atualizadas
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Question" }
+              schema: { $ref: "#/components/schemas/Quiz" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Validation" }
 
-  /sessions:
-    get:
-      tags: [sessions]
-      summary: Histórico de sessões do host
-      parameters:
-        - { name: mode, in: query, schema: { $ref: "#/components/schemas/SessionMode" } }
-        - { name: status, in: query, schema: { $ref: "#/components/schemas/SessionStatus" } }
-        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+  /api/admin/quizzes/{id}/enable:
+    parameters:
+      - $ref: "#/components/parameters/QuizId"
+      - $ref: "#/components/parameters/TokenQuery"
+    post:
+      tags: [admin]
+      summary: Habilita o quiz para receber jogadores (loaded -> enabled)
       responses:
         "200":
-          description: Página de sessões
+          description: Estado atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StateResponse" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/admin/quizzes/{id}/disable:
+    parameters:
+      - $ref: "#/components/parameters/QuizId"
+      - $ref: "#/components/parameters/TokenQuery"
+    post:
+      tags: [admin]
+      summary: Desabilita o quiz (enabled -> loaded)
+      responses:
+        "200":
+          description: Estado atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StateResponse" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/admin/quizzes/{id}/start:
+    parameters:
+      - $ref: "#/components/parameters/QuizId"
+      - $ref: "#/components/parameters/TokenQuery"
+    post:
+      tags: [admin]
+      summary: Inicia a partida (exige ao menos um jogador conectado)
+      responses:
+        "200":
+          description: Partida iniciada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StateResponse" }
+        "409":
+          description: "INVALID_STATE ou NO_PLAYERS"
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+
+  /api/admin/quizzes/{id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/QuizId"
+      - $ref: "#/components/parameters/TokenQuery"
+    post:
+      tags: [admin]
+      summary: Finaliza a partida e grava o .md (idempotente)
+      responses:
+        "200":
+          description: Finalizada (ou já finalizada, mesmo resultFile)
           content:
             application/json:
               schema:
                 type: object
+                required: [state, resultFile]
+                properties:
+                  state: { $ref: "#/components/schemas/QuizState" }
+                  resultFile: { type: string, example: results/capitais.qqq.20261103-221500.md }
+                  partial: { type: boolean }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500":
+          description: "RESULT_WRITE_FAILED — o quiz permanece running"
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+
+  /api/admin/quizzes/{id}/participants:
+    parameters:
+      - $ref: "#/components/parameters/QuizId"
+      - $ref: "#/components/parameters/TokenQuery"
+    get:
+      tags: [admin]
+      summary: Participantes e estado de conexão
+      responses:
+        "200":
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
                 properties:
                   items:
                     type: array
-                    items: { $ref: "#/components/schemas/SessionSummary" }
-                  page: { type: integer }
-                  pageSize: { type: integer }
-                  total: { type: integer }
-    post:
-      tags: [sessions]
-      summary: Abre partida ao vivo (gera PIN)
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [quizId]
-              properties:
-                quizId: { type: string, format: uuid }
-                mode: { type: string, enum: [live] }
-      responses:
-        "201":
-          description: Sessão criada
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id, pin, status, settings, questionCount]
-                properties:
-                  id: { type: string, format: uuid }
-                  pin: { type: string, pattern: "^[0-9]{6}$" }
-                  status: { $ref: "#/components/schemas/SessionStatus" }
-                  questionCount: { type: integer }
-                  settings: { $ref: "#/components/schemas/QuizSettings" }
-        "409":
-          description: Quiz não publicável ou sem perguntas
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
+                    items: { $ref: "#/components/schemas/Participant" }
 
-  /sessions/async:
-    post:
-      tags: [sessions]
-      summary: Cria aplicação assíncrona (gera link)
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [quizId]
-              properties:
-                quizId: { type: string, format: uuid }
-                expiresAt: { type: string, format: date-time }
-                maxResponses: { type: integer, minimum: 1 }
-      responses:
-        "201":
-          description: Link gerado
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id, joinCode, url]
-                properties:
-                  id: { type: string, format: uuid }
-                  joinCode: { type: string, pattern: "^[A-Z0-9]{8}$" }
-                  url: { type: string, format: uri }
-
-  /sessions/{sessionId}:
+  /api/admin/quizzes/{id}/participants/{participantId}/kick:
     parameters:
-      - $ref: "#/components/parameters/SessionId"
-    get:
-      tags: [sessions]
-      summary: Estado atual da sessão
+      - $ref: "#/components/parameters/QuizId"
+      - $ref: "#/components/parameters/ParticipantId"
+      - $ref: "#/components/parameters/TokenQuery"
+    post:
+      tags: [admin]
+      summary: Desconecta o participante (pode voltar)
       responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SessionSummary" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Removido da sala }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /sessions/{sessionId}/start:
+  /api/admin/quizzes/{id}/participants/{participantId}/ban:
     parameters:
-      - $ref: "#/components/parameters/SessionId"
+      - $ref: "#/components/parameters/QuizId"
+      - $ref: "#/components/parameters/ParticipantId"
+      - $ref: "#/components/parameters/TokenQuery"
     post:
-      tags: [sessions]
-      summary: Inicia a partida (lobby → primeira pergunta)
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
+      tags: [admin]
+      summary: Desconecta e bloqueia reentrada neste quiz até reiniciar o servidor
       responses:
-        "204": { description: Iniciada }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /sessions/{sessionId}/close-question:
-    parameters:
-      - $ref: "#/components/parameters/SessionId"
-    post:
-      tags: [sessions]
-      summary: Fecha a pergunta atual manualmente
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      responses:
-        "204": { description: Fechada }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /sessions/{sessionId}/next:
-    parameters:
-      - $ref: "#/components/parameters/SessionId"
-    post:
-      tags: [sessions]
-      summary: Avança para a próxima pergunta ou para o placar final
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      responses:
-        "204": { description: Avançou }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /sessions/{sessionId}/end:
-    parameters:
-      - $ref: "#/components/parameters/SessionId"
-    post:
-      tags: [sessions]
-      summary: Encerra a sessão
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      responses:
-        "204": { description: Encerrada }
-
-  /sessions/{sessionId}/participants/{participantId}/kick:
-    parameters:
-      - $ref: "#/components/parameters/SessionId"
-      - { name: participantId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      tags: [sessions]
-      summary: Expulsa um participante
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      responses:
-        "204": { description: Expulso }
+        "204": { description: Banido }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /play/{pin}:
+  /api/admin/quizzes/{id}/results:
     parameters:
-      - { name: pin, in: path, required: true, schema: { type: string, pattern: "^[0-9]{6}$" } }
-    get:
-      tags: [play]
-      security: []
-      summary: Metadados públicos da sala
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [sessionId, quizTitle, hostName, status, participantCount, canJoin]
-                properties:
-                  sessionId: { type: string, format: uuid }
-                  quizTitle: { type: string }
-                  hostName: { type: string }
-                  status: { $ref: "#/components/schemas/SessionStatus" }
-                  participantCount: { type: integer }
-                  canJoin: { type: boolean }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "429": { $ref: "#/components/responses/RateLimited" }
-
-  /play/{pin}/join:
-    parameters:
-      - { name: pin, in: path, required: true, schema: { type: string, pattern: "^[0-9]{6}$" } }
-    post:
-      tags: [play]
-      security: []
-      summary: Entra na sala (ou reconecta com participantToken)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [nickname]
-              properties:
-                nickname: { type: string, minLength: 2, maxLength: 20 }
-                participantToken: { type: string }
-      responses:
-        "200":
-          description: Dentro da sala
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [participantId, participantToken, sessionId, status, rejoin]
-                properties:
-                  participantId: { type: string, format: uuid }
-                  participantToken: { type: string }
-                  sessionId: { type: string, format: uuid }
-                  status: { $ref: "#/components/schemas/SessionStatus" }
-                  rejoin: { type: boolean }
-        "409":
-          description: Apelido em uso ou sala já iniciada
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-        "410":
-          description: Sessão encerrada
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-
-  /play/{sessionId}/answers:
-    parameters:
-      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      tags: [play]
-      security: []
-      summary: Fallback HTTP para responder (o caminho normal é WS)
-      parameters:
-        - { name: x-participant-token, in: header, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AnswerInput" }
-      responses:
-        "200":
-          description: Aceita ou idempotente
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [accepted]
-                properties:
-                  accepted: { type: boolean }
-                  reason: { type: string, enum: [ALREADY_ANSWERED, LATE, CLOSED] }
-                  elapsedMs: { type: integer }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /a/{code}:
-    parameters:
-      - { name: code, in: path, required: true, schema: { type: string, pattern: "^[A-Z0-9]{8}$" } }
-    get:
-      tags: [async]
-      security: []
-      summary: Metadados do link assíncrono
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [title, questionCount, accepting]
-                properties:
-                  title: { type: string }
-                  questionCount: { type: integer }
-                  timeLimitTotalSec: { type: integer }
-                  expiresAt: { type: string, format: date-time, nullable: true }
-                  accepting: { type: boolean }
-        "410":
-          description: Link expirado/fechado
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-
-  /a/{code}/start:
-    parameters:
-      - { name: code, in: path, required: true, schema: { type: string, pattern: "^[A-Z0-9]{8}$" } }
-    post:
-      tags: [async]
-      security: []
-      summary: Inicia a aplicação (retorna perguntas SEM gabarito)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [nickname]
-              properties:
-                nickname: { type: string, minLength: 2, maxLength: 20 }
-                email: { type: string, format: email }
-      responses:
-        "201":
-          description: Sessão do participante criada
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [participantId, participantToken, questions]
-                properties:
-                  participantId: { type: string, format: uuid }
-                  participantToken: { type: string }
-                  questions:
-                    type: array
-                    items: { $ref: "#/components/schemas/PublicQuestion" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /a/{code}/answers:
-    parameters:
-      - { name: code, in: path, required: true, schema: { type: string, pattern: "^[A-Z0-9]{8}$" } }
-    post:
-      tags: [async]
-      security: []
-      summary: Responde uma pergunta (idempotente)
-      parameters:
-        - { name: x-participant-token, in: header, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AnswerInput" }
-      responses:
-        "200":
-          description: Registrada
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [accepted, answeredCount, totalQuestions]
-                properties:
-                  accepted: { type: boolean }
-                  reason: { type: string, enum: [ALREADY_ANSWERED, CLOSED] }
-                  answeredCount: { type: integer }
-                  totalQuestions: { type: integer }
-
-  /a/{code}/finish:
-    parameters:
-      - { name: code, in: path, required: true, schema: { type: string, pattern: "^[A-Z0-9]{8}$" } }
-    post:
-      tags: [async]
-      security: []
-      summary: Finaliza e devolve resultado com revisão (inclui gabarito)
-      parameters:
-        - { name: x-participant-token, in: header, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Resultado
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [score, totalCorrect, totalQuestions, totalTimeMs, review]
-                properties:
-                  score: { type: integer }
-                  totalCorrect: { type: integer }
-                  totalQuestions: { type: integer }
-                  totalTimeMs: { type: integer }
-                  review:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        questionId: { type: string, format: uuid }
-                        prompt: { type: string }
-                        choiceIds: { type: array, items: { type: string, format: uuid } }
-                        correctChoiceIds: { type: array, items: { type: string, format: uuid } }
-                        isCorrect: { type: boolean }
-                        explanation: { type: string, nullable: true }
-
-  /sessions/{sessionId}/results:
-    parameters:
-      - $ref: "#/components/parameters/SessionId"
-    get:
-      tags: [reports]
-      summary: Ranking e estatísticas da sessão (só após encerrada)
-      responses:
-        "200":
-          description: Relatório
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SessionResults" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /sessions/{sessionId}/export.csv:
-    parameters:
-      - $ref: "#/components/parameters/SessionId"
-    get:
-      tags: [reports]
-      summary: Exportação CSV (separador ';', BOM UTF-8)
-      responses:
-        "200":
-          description: CSV
-          content:
-            text/csv:
-              schema: { type: string }
-
-  /admin/users:
+      - $ref: "#/components/parameters/QuizId"
+      - $ref: "#/components/parameters/TokenQuery"
     get:
       tags: [admin]
-      summary: Lista usuários
-      parameters:
-        - { name: role, in: query, schema: { $ref: "#/components/schemas/UserRole" } }
-        - { name: q, in: query, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      summary: Placar ao vivo (prévia no painel)
       responses:
         "200":
-          description: Página de usuários
+          description: Ranking atual
           content:
             application/json:
               schema:
                 type: object
+                required: [items]
                 properties:
                   items:
                     type: array
-                    items: { $ref: "#/components/schemas/User" }
-                  page: { type: integer }
-                  pageSize: { type: integer }
-                  total: { type: integer }
-        "403": { $ref: "#/components/responses/Forbidden" }
+                    items: { $ref: "#/components/schemas/RankingRow" }
+                  answered: { type: integer }
+                  participants: { type: integer }
+
+  /api/admin/import:
     post:
       tags: [admin]
-      summary: Cria usuário (tipicamente um host)
+      summary: Importa um .qqq.yaml (valida antes de gravar; nunca sobrescreve)
       parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email, password, displayName, role]
-              properties:
-                email: { type: string, format: email }
-                password: { type: string, minLength: 10 }
-                displayName: { type: string, minLength: 2, maxLength: 60 }
-                role: { $ref: "#/components/schemas/UserRole" }
-      responses:
-        "201":
-          description: Criado
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/User" }
-        "409":
-          description: Último admin / e-mail duplicado
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-
-  /admin/users/{userId}:
-    parameters:
-      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
-    patch:
-      tags: [admin]
-      summary: Altera papel ou ativação (bloqueia desativar o último admin)
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                role: { $ref: "#/components/schemas/UserRole" }
-                isActive: { type: boolean }
-      responses:
-        "200":
-          description: Atualizado
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/User" }
-        "409":
-          description: "`LAST_ADMIN`"
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-
-  /admin/sessions:
-    get:
-      tags: [admin]
-      summary: Todas as sessões da instância (auditoria)
-      parameters:
-        - { name: hostId, in: query, schema: { type: string, format: uuid } }
-        - { name: mode, in: query, schema: { $ref: "#/components/schemas/SessionMode" } }
-        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
-      responses:
-        "200":
-          description: Página de sessões
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  items:
-                    type: array
-                    items: { $ref: "#/components/schemas/SessionSummary" }
-                  page: { type: integer }
-                  pageSize: { type: integer }
-                  total: { type: integer }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /admin/settings:
-    get:
-      tags: [admin]
-      summary: Configurações da instância
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/InstanceSettings" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    patch:
-      tags: [admin]
-      summary: Atualiza configurações da instância
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/InstanceSettings" }
-      responses:
-        "200":
-          description: Atualizado
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/InstanceSettings" }
-        "422": { $ref: "#/components/responses/Validation" }
-
-  /sessions/{sessionId}/restart:
-    parameters:
-      - $ref: "#/components/parameters/SessionId"
-    post:
-      tags: [sessions]
-      summary: Reabre o mesmo quiz como nova sessão ao vivo (gera novo PIN)
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
-      responses:
-        "201":
-          description: Nova sessão criada
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id, pin, status]
-                properties:
-                  id: { type: string, format: uuid }
-                  pin: { type: string, pattern: "^[0-9]{6}$" }
-                  status: { $ref: "#/components/schemas/SessionStatus" }
-
-  /play/{sessionId}/me:
-    parameters:
-      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
-    get:
-      tags: [play]
-      security: []
-      summary: Estado do participante (reconexão via token)
-      parameters:
-        - { name: x-participant-token, in: header, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Estado atual
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ParticipantState" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "410": { description: "`KICKED` — participante removido" }
-
-  /uploads/images:
-    post:
-      tags: [uploads]
-      summary: Envia imagem (png/jpeg/webp, <= 2 MB) e recebe URL WebP
-      parameters:
-        - $ref: "#/components/parameters/CsrfHeader"
+        - $ref: "#/components/parameters/TokenQuery"
       requestBody:
         required: true
         content:
@@ -1013,75 +326,63 @@ paths:
                 file: { type: string, format: binary }
       responses:
         "201":
-          description: Imagem processada
+          description: Importado
           content:
             application/json:
-              schema:
-                type: object
-                required: [id, url, width, height, bytes]
-                properties:
-                  id: { type: string, format: uuid }
-                  url: { type: string, example: /uploads/0192f0e2-....webp }
-                  width: { type: integer }
-                  height: { type: integer }
-                  bytes: { type: integer }
-        "413": { description: Arquivo maior que 2 MB }
-        "415": { description: Mime não permitido }
+              schema: { $ref: "#/components/schemas/QuizListItem" }
+        "409":
+          description: Já existe um quiz com esse nome de arquivo
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "413": { description: Arquivo maior que 1 MB }
+        "415": { description: Extensão não aceita }
         "422": { $ref: "#/components/responses/Validation" }
 
 components:
   securitySchemes:
-    sessionCookie:
+    adminToken:
       type: apiKey
-      in: cookie
-      name: qq_session
+      in: header
+      name: X-QQ-Token
 
   parameters:
-    CsrfHeader:
-      name: x-qq-csrf
-      in: header
-      required: true
+    TokenQuery:
+      name: token
+      in: query
+      required: false
+      description: Token de boot. Alternativa ao header X-QQ-Token.
       schema: { type: string }
-      description: Double-submit token, igual ao cookie `qq_csrf`.
     QuizId:
-      name: quizId
+      name: id
       in: path
       required: true
-      schema: { type: string, format: uuid }
-    QuestionId:
-      name: questionId
-      in: path
-      required: true
-      schema: { type: string, format: uuid }
-    SessionId:
-      name: sessionId
+      description: Id interno sorteado a cada boot (1000-9999).
+      schema: { type: integer, minimum: 1000, maximum: 9999, example: 4821 }
+    ParticipantId:
+      name: participantId
       in: path
       required: true
       schema: { type: string, format: uuid }
 
   responses:
-    Unauthenticated:
-      description: Sem sessão válida
-      content:
-        application/problem+json:
-          schema: { $ref: "#/components/schemas/Problem" }
     Forbidden:
-      description: Sem permissão
+      description: Token ausente ou inválido
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     NotFound:
-      description: Não encontrado
+      description: Não encontrado (ou quiz não habilitado - resposta idêntica)
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Conflict:
-      description: Estado inválido para a operação
+      description: Ação inválida para o estado atual
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Validation:
-      description: Corpo/query inválido
+      description: Corpo inválido ou YAML inválido (errors[])
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
@@ -1097,13 +398,13 @@ components:
   schemas:
     Problem:
       type: object
-      required: [type, title, status, code]
+      required: [title, status, code]
       properties:
-        type: { type: string, format: uri }
+        type: { type: string, example: "about:blank" }
         title: { type: string }
         status: { type: integer }
+        code: { type: string, example: QUIZ_NOT_FOUND }
         detail: { type: string }
-        code: { type: string, example: VALIDATION_FAILED }
         requestId: { type: string }
         errors:
           type: array
@@ -1111,39 +412,14 @@ components:
             type: object
             required: [path, message]
             properties:
-              path: { type: string }
+              path: { type: string, example: "questions[2].correct" }
               message: { type: string }
-              code: { type: string }
 
-    UserRole:
+    QuizState:
       type: string
-      enum: [admin, host, player]
+      enum: [loaded, enabled, running, finished]
 
-    User:
-      type: object
-      required: [id, email, displayName, role, isActive, createdAt]
-      properties:
-        id: { type: string, format: uuid }
-        email: { type: string, format: email }
-        displayName: { type: string }
-        role: { $ref: "#/components/schemas/UserRole" }
-        isActive: { type: boolean }
-        mustChangePassword: { type: boolean }
-        createdAt: { type: string, format: date-time }
-
-    QuestionType:
-      type: string
-      enum: [single_choice, multi_choice, true_false]
-
-    SessionMode:
-      type: string
-      enum: [live, async]
-
-    SessionStatus:
-      type: string
-      enum: [lobby, question_open, question_closed, leaderboard, finished, cancelled, running, closed]
-
-    QuizSettings:
+    QuizConfig:
       type: object
       additionalProperties: false
       properties:
@@ -1152,227 +428,89 @@ components:
         showLeaderboard: { type: boolean, default: true }
         allowLateJoin: { type: boolean, default: false }
         speedScoring: { type: boolean, default: true }
+        questionTime: { type: string, example: 30s }
+        lockOnFirstTap: { type: boolean, default: false }
 
-    QuizCreate:
+    PanelChoice:
       type: object
-      required: [title]
+      required: [index, text, isCorrect]
       properties:
-        title: { type: string, minLength: 3, maxLength: 120 }
-        description: { type: string, maxLength: 500 }
-        coverImageId: { type: string, format: uuid, nullable: true }
-        defaultTimeLimitSec: { type: integer, minimum: 5, maximum: 120, default: 20 }
-        settings: { $ref: "#/components/schemas/QuizSettings" }
-
-    QuizSummary:
-      type: object
-      required: [id, title, questionCount, createdAt, updatedAt]
-      properties:
-        id: { type: string, format: uuid }
-        title: { type: string }
-        description: { type: string, nullable: true }
-        coverImageUrl: { type: string, nullable: true }
-        questionCount: { type: integer }
-        archivedAt: { type: string, format: date-time, nullable: true }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-
-    ChoiceInput:
-      type: object
-      required: [text, isCorrect]
-      properties:
-        text: { type: string, minLength: 1, maxLength: 120 }
-        isCorrect: { type: boolean }
-
-    Choice:
-      type: object
-      required: [id, position, text, isCorrect]
-      properties:
-        id: { type: string, format: uuid }
-        position: { type: integer }
+        index: { type: integer }
         text: { type: string }
         isCorrect: { type: boolean }
 
-    PublicChoice:
+    Question:
       type: object
-      required: [id, position, text]
+      required: [prompt, correct, choices]
       properties:
-        id: { type: string, format: uuid }
-        position: { type: integer }
-        text: { type: string }
-
-    QuestionCreate:
-      type: object
-      required: [type, prompt, choices]
-      properties:
-        type: { $ref: "#/components/schemas/QuestionType" }
         prompt: { type: string, minLength: 1, maxLength: 300 }
-        imageId: { type: string, format: uuid, nullable: true }
-        explanation: { type: string, maxLength: 500, nullable: true }
-        timeLimitSec: { type: integer, minimum: 5, maximum: 120, default: 20 }
-        points: { type: integer, minimum: 0, maximum: 2000, default: 1000 }
+        correct: { type: integer, description: índice 0-based da alternativa correta }
         choices:
           type: array
           minItems: 2
           maxItems: 6
-          items: { $ref: "#/components/schemas/ChoiceInput" }
+          items: { type: string }
 
-    Question:
+    Quiz:
       type: object
-      required: [id, position, type, prompt, timeLimitSec, points, choices]
+      required: [id, name, config, questions]
       properties:
-        id: { type: string, format: uuid }
-        quizId: { type: string, format: uuid }
-        position: { type: integer }
-        type: { $ref: "#/components/schemas/QuestionType" }
-        prompt: { type: string }
-        imageUrl: { type: string, nullable: true }
-        explanation: { type: string, nullable: true }
-        timeLimitSec: { type: integer }
-        points: { type: integer }
-        choices:
-          type: array
-          items: { $ref: "#/components/schemas/Choice" }
-
-    PublicQuestion:
-      type: object
-      required: [id, position, type, prompt, timeLimitSec, points, choices]
-      properties:
-        id: { type: string, format: uuid }
-        position: { type: integer }
-        type: { $ref: "#/components/schemas/QuestionType" }
-        prompt: { type: string }
-        imageUrl: { type: string, nullable: true }
-        timeLimitSec: { type: integer }
-        points: { type: integer }
-        choices:
-          type: array
-          items: { $ref: "#/components/schemas/PublicChoice" }
-
-    QuizDetail:
-      type: object
-      required: [id, title, questionCount, settings, questions]
-      properties:
-        id: { type: string, format: uuid }
-        title: { type: string }
-        description: { type: string, nullable: true }
-        coverImageUrl: { type: string, nullable: true }
-        defaultTimeLimitSec: { type: integer }
-        settings: { $ref: "#/components/schemas/QuizSettings" }
-        questionCount: { type: integer }
-        archivedAt: { type: string, format: date-time, nullable: true }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        id: { type: integer }
+        file: { type: string, example: capitais.qqq.yaml }
+        name: { type: string }
+        state: { $ref: "#/components/schemas/QuizState" }
+        config: { $ref: "#/components/schemas/QuizConfig" }
         questions:
           type: array
           items: { $ref: "#/components/schemas/Question" }
+        warnings:
+          type: array
+          items: { type: string }
 
-    SessionSummary:
+    QuizListItem:
       type: object
-      required: [id, mode, status, quizTitle, createdAt]
+      required: [id, file, state]
+      properties:
+        id: { type: integer }
+        file: { type: string }
+        name: { type: string, nullable: true }
+        questionCount: { type: integer }
+        state: { $ref: "#/components/schemas/QuizState" }
+        error: { type: string, nullable: true }
+
+    PublicQuizMeta:
+      type: object
+      required: [id, name, questionCount, state]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        questionCount: { type: integer }
+        state: { $ref: "#/components/schemas/QuizState" }
+
+    Participant:
+      type: object
+      required: [id, name, connected, state, score]
       properties:
         id: { type: string, format: uuid }
-        mode: { $ref: "#/components/schemas/SessionMode" }
-        status: { $ref: "#/components/schemas/SessionStatus" }
-        quizId: { type: string, format: uuid }
-        quizTitle: { type: string }
-        pin: { type: string, nullable: true }
-        joinCode: { type: string, nullable: true }
-        currentQuestionIndex: { type: integer }
-        questionCount: { type: integer }
-        participantCount: { type: integer }
-        startedAt: { type: string, format: date-time, nullable: true }
-        endedAt: { type: string, format: date-time, nullable: true }
-        createdAt: { type: string, format: date-time }
-
-    InstanceSettings:
-      type: object
-      required: [instanceName, allowRegister]
-      properties:
-        instanceName: { type: string, minLength: 1, maxLength: 60 }
-        logoUrl: { type: string, nullable: true }
-        allowRegister: { type: boolean }
-
-    ParticipantState:
-      type: object
-      required: [participantId, nickname, score, streak, answeredCurrent, status]
-      properties:
-        participantId: { type: string, format: uuid }
-        nickname: { type: string }
+        name: { type: string }
+        connected: { type: boolean }
+        state: { type: string, enum: [conectado, desconectado, removido] }
         score: { type: integer }
-        streak: { type: integer }
-        answeredCurrent: { type: boolean }
-        status: { $ref: "#/components/schemas/SessionStatus" }
-        currentQuestionId: { type: string, format: uuid, nullable: true }
-        rank: { type: integer, nullable: true }
-
-    AnswerInput:
-      type: object
-      required: [questionId, choiceIds]
-      properties:
-        questionId: { type: string, format: uuid }
-        choiceIds:
-          type: array
-          minItems: 1
-          maxItems: 6
-          items: { type: string, format: uuid }
 
     RankingRow:
       type: object
-      required: [rank, participantId, nickname, score, correct, totalElapsedMs]
+      required: [rank, name, score]
       properties:
         rank: { type: integer }
-        participantId: { type: string, format: uuid }
-        nickname: { type: string }
+        name: { type: string }
         score: { type: integer }
         correct: { type: integer }
         totalElapsedMs: { type: integer }
-        avatarSeed: { type: string }
+        state: { type: string, enum: [conectado, desconectado, removido] }
 
-    QuestionStats:
+    StateResponse:
       type: object
-      required: [questionId, position, prompt, type, correctRate, answered, avgElapsedMs, choices]
+      required: [id, state]
       properties:
-        questionId: { type: string, format: uuid }
-        position: { type: integer }
-        prompt: { type: string }
-        type: { $ref: "#/components/schemas/QuestionType" }
-        correctRate: { type: number, minimum: 0, maximum: 1 }
-        answered: { type: integer }
-        avgElapsedMs: { type: integer }
-        choices:
-          type: array
-          items:
-            type: object
-            required: [choiceId, text, isCorrect, selected]
-            properties:
-              choiceId: { type: string, format: uuid }
-              text: { type: string }
-              isCorrect: { type: boolean }
-              selected: { type: integer }
-
-    SessionResults:
-      type: object
-      required: [session, summary, ranking, questions]
-      properties:
-        session:
-          type: object
-          properties:
-            id: { type: string, format: uuid }
-            mode: { $ref: "#/components/schemas/SessionMode" }
-            status: { $ref: "#/components/schemas/SessionStatus" }
-            quizTitle: { type: string }
-            startedAt: { type: string, format: date-time, nullable: true }
-            endedAt: { type: string, format: date-time, nullable: true }
-        summary:
-          type: object
-          properties:
-            participants: { type: integer }
-            questions: { type: integer }
-            avgScore: { type: number }
-            avgCorrectRate: { type: number }
-        ranking:
-          type: array
-          items: { $ref: "#/components/schemas/RankingRow" }
-        questions:
-          type: array
-          items: { $ref: "#/components/schemas/QuestionStats" }
+        id: { type: integer }
+        state: { $ref: "#/components/schemas/QuizState" }

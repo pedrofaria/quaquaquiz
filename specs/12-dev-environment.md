@@ -1,8 +1,8 @@
 # 12 — Ambiente de desenvolvimento e operação
 
-> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
-> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
-> reescrito. Ver `CAPTURE` C-02…C-07.
+> 🗄️ **APOSENTADO (2026-11-03).** Não há Docker, Postgres, pnpm workspace nem migrações. Build e
+> execução estão em [`02`](02-architecture.md) §3–§4 e os comandos em
+> [`13`](13-roadmap.md) §0 (`make dev/build/test/verify`). **Não implemente nada daqui.**
 
 
 ## 1. Pré-requisitos

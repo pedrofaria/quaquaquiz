@@ -1,8 +1,10 @@
 # 06 — Protocolo de tempo real (WebSocket)
 
-> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
-> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
-> reescrito. Ver `CAPTURE` C-02…C-07.
+> 🗄️ **APOSENTADO (2026-11-03).** O protocolo real (envelope `{v,type,ts,data}`,
+> `hello/hello_ok`, `question`, `answer`, `reveal`, `leaderboard`, `finished`) está em
+> [`05-api-rest.md`](05-api-rest.md) §7, com o comportamento em
+> [`20-player-flow.md`](20-player-flow.md). O handshake com `participantToken` e o limite de 200
+> jogadores **não existem** no produto. **Não implemente nada daqui.**
 
 
 Endpoint: `GET /ws` (upgrade). Transporte: **WS puro**, JSON texto, uma mensagem por frame.

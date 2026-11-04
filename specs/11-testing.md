@@ -1,141 +1,170 @@
-# 11 — Estratégia de testes
+# 11 — Estratégia de testes (Go + Vue, sem banco)
 
-> ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
-> tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
-> reescrito. Ver `CAPTURE` C-02…C-07.
+> Substitui o doc do draft (Vitest/Postgres/Docker), preservado em
+> `specs/archive/11-testing-draft-node-postgres.md`. Aqui **não existe banco**: o que precisa de
+> teste são arquivos (YAML/MD), estado em memória, o protocolo WS e o binário de verdade.
 
+## 1. Camadas
 
-Princípio: **teste o comportamento, não a implementação**; e todo bug corrigido nasce com um teste
-que falharia antes do fix (regressão).
-
-## 1. Pirâmide adotada
-
-| Camada | Ferramenta | O que cobre | Onde vive |
+| Camada | Ferramenta | O que cobre | Onde |
 |---|---|---|---|
-| Unitário puro | Vitest | `packages/shared` (scoring, schemas), validação de quiz, PIN, sanitização | `packages/shared/**/*.test.ts`, `apps/server/src/**/*.test.ts` |
-| Integração de API | Vitest + `app.inject` | rotas REST contra Postgres real | `apps/server/src/http/routes/*.test.ts` |
-| Integração realtime | Vitest + `ws` client | protocolo WS, máquina de estados, tempo | `apps/server/src/realtime/*.test.ts` |
-| Componente | Vitest + Testing Library | componentes de UI, estados | `apps/web/src/**/*.test.tsx` |
-| E2E | Playwright | jornadas reais com 1 host + 3 jogadores | `e2e/*.spec.ts` |
-| Carga | k6 | 200 jogadores | `scripts/load/live-200.js` (manual/CI nightly) |
-| Contrato | Vitest + OpenAPI | resposta real vs `specs/openapi.yaml` | `apps/server/src/http/contract.test.ts` |
+| Unitário Go | `testing` (table-driven) | parser/validação do YAML, scoring, ranking/desempate, nomes de arquivo de resultado, varredura de portas | `internal/*/**_test.go` |
+| Integração HTTP | `httptest` + `http.Client` | rotas, códigos de erro, cookie, token, import multipart | `internal/httpapi/*_test.go` |
+| Integração WS | `nhooyr.io/websocket` como cliente | handshake, eventos, fechamento por tempo, reconexão | `internal/session/*_test.go` |
+| Componente | Vitest + Testing Library | componentes da pergunta/placar, estados de UI | `web/src/**/*.test.ts` |
+| Fim a fim | Playwright | partida real com 1 admin + 3 jogadores; arquivos gerados | `e2e/` |
+| Carga | script k6 ou Go | 100 conexões WS, p95 de broadcast | `scripts/load/` |
 
-## 2. Comandos
+**Regra:** antes de escrever integração, tente o unitário. Um teste unitário do scoring vale mais que
+um e2e do scoring.
+
+## 2. Como rodar
 
 ```bash
-pnpm test                # unit + integração (todos os pacotes)
-pnpm test --watch        # modo dev
-pnpm test --coverage     # com relatório
-pnpm test:e2e            # Playwright (sobe app + db efêmero)
-pnpm test:contract       # valida OpenAPI
-pnpm test:load           # k6 200 jogadores (precisa da instância no ar)
+make test          # go test ./...  +  pnpm test
+make test-e2e      # Playwright contra bin/quaquaquiz
+go test -race ./...    # obrigatório em M8 e no CI
+go test ./internal/quiz -run T_QV_1 -v
 ```
 
-`pnpm test` **exige** Postgres de teste em `DATABASE_URL_TEST` (porta 55432, ver
-`docker-compose.test.yml`); o runner cria um schema por arquivo de teste e derruba no fim
-(`vitest globalSetup`). Testes de integração são `*.it.test.ts`; puros `*.test.ts`.
+Sem banco, sem serviço, sem variável de ambiente: cada teste cria seu `t.TempDir()` com os
+`*.qqq.yaml` que precisar.
 
 ## 3. Metas de cobertura (gate no CI)
 
-| Escopo | Linhas | Branches |
+| Pacote | Meta | Por quê |
 |---|---|---|
-| `packages/shared` (scoring, schemas) | **100%** | 100% |
-| `apps/server/src/domain` | **100%** | ≥ 95% |
-| `apps/server/src` (geral) | ≥ 85% | ≥ 80% |
-| `apps/web/src` | ≥ 70% | ≥ 60% |
+| `internal/quiz` | **100%** | é o contrato do arquivo do usuário |
+| `internal/session` (scoring + ranking) | **100%** | erro aqui é injustiça visível na sala |
+| `internal/result` | **95%** | o `.md` é o entregável durável |
+| `internal/config` (varredura de porta) | **90%** | caminho de boot |
+| resto do servidor | ≥ 80% | — |
+| `web/src` | ≥ 60% | UI testada de verdade no e2e |
 
-`coverage.thresholds` no `vitest.config.ts`. **Proibido** baixar threshold para passar; se um
-arquivo "impossível" derruba a média, escreva o teste ou isole com `/* v8 ignore */` **justificado
-em ADR**.
+`go test -coverprofile` + `scripts/coverage.sh` (falha abaixo da meta). **Proibido** baixar meta para
+passar; se um trecho é intestável, isole e justifique em ADR.
 
-## 4. Testes obrigatórios (catálogo nomeado — implemente todos)
+## 4. Catálogo de testes obrigatórios
 
-### 4.1 Scoring (`specs/07` §4)
-`scoring.test.ts` → as 15 linhas da tabela de referência, mais:
-- `T-SC-1` property-based: `points >= 0` e `points <= basePoints + 300` (500 casos).
-- `T-SC-2` monotonicidade: `elapsedMs` maior ⇒ `points <=` anterior (mesmas condições).
-- `T-SC-3` `isAnswerCorrect` para os 3 tipos, incluindo multi_choice parcial (deve ser **false**).
+### 4.1 YAML (`internal/quiz`) — `T-QV-*`
+| ID | Caso |
+|---|---|
+| `T-QV-1` | `correct` fora do intervalo de `choices` ⇒ erro citando `questions[i].correct` |
+| `T-QV-2` | `prompt` vazio ⇒ erro |
+| `T-QV-3` | 1 alternativa ⇒ erro; 7 alternativas ⇒ erro |
+| `T-QV-4` | `questionTime` inválido (`30`, `abc`) ⇒ erro |
+| `T-QV-5` | `config` ausente ⇒ defaults de V-06 aplicados |
+| `T-QV-6` | campo desconhecido ⇒ **warning** e quiz carregado |
+| `T-QV-7` | round-trip `Parse → Write → Parse` idêntico (golden file) |
+| `T-QV-8` | acentuação/emoji no enunciado sobrevivem ao round-trip |
 
-### 4.2 Segurança
-- `T-SEC-1` matriz de autorização (`specs/10` §4): um teste por célula ❌ → 403/401.
-- `T-SEC-2` `POST /auth/login` com e-mail inexistente e com senha errada devolvem resposta
-  **idêntica** (status + corpo + timing ~) → `401 INVALID_CREDENTIALS`.
-- `T-SEC-3` **varredura de gabarito**: partida completa de 3 perguntas; captura todos os frames WS e
-  todas as respostas REST do jogador; falha se aparecer `isCorrect`/`correctChoiceIds`/`explanation`
-  antes de `question_closed`.
-- `T-SEC-4` upload de `.php` renomeado para `.png` (mime mentiroso) → 422; SVG → 415.
-- `T-SEC-5` CSRF: POST de escrita sem header `x-qq-csrf` → 403.
-- `T-SEC-6` path traversal: `GET /uploads/../../.env` → 400/404, nunca conteúdo.
-- `T-SEC-7` quiz de outro host → 403/404 (nunca 200).
+### 4.2 Descoberta e id (`internal/admin`) — `T-ADM-*`
+| ID | Caso |
+|---|---|
+| `T-ADM-1` | token ausente/errado ⇒ 403 (em **todas** as rotas admin) |
+| `T-ADM-2` | ids únicos com 2 arquivos; gerador mockado força colisão ⇒ retry funciona |
+| `T-ADM-3` | YAML inválido não impede os outros de aparecerem |
+| `T-ADM-4` | diretório vazio ⇒ `exemplo.qqq.yaml` criado |
+| `T-ADM-5` | arquivo novo aparece na lista em ≤ 4 s (re-scan) |
+| `T-ADM-6` | `enable`/`disable` idempotentes |
+| `T-ADM-7` | `start` sem jogadores ⇒ `409 NO_PLAYERS` |
+| `T-ADM-8` | `PUT` grava `.bak` e o arquivo relido é igual ao enviado |
+| `T-ADM-9` | import inválido não grava nada; import válido não sobrescreve existente (409) |
+| `T-ADM-10` | editar com quiz em `running` ⇒ 409 |
+| `T-ADM-11` | id na URL não numérico/fora de 1000–9999 ⇒ 400/404, nunca panic |
 
-### 4.3 Domínio / máquina de estados
-- `T-ST-1` transições inválidas → `409 INVALID_STATE_TRANSITION` (tabela completa de `specs/03` §3).
-- `T-ST-2` `question_started` emitido só após commit; simular falha de banco → estado não muda.
-- `T-ST-3` snapshot: editar o quiz durante a sessão não altera as perguntas da sessão.
-- `T-ST-4` 1 resposta por participante/pergunta (unique + idempotência da rota).
-- `T-ST-5` `Σ answers.points_awarded === participants.score` após sessão (`SC-7`).
+### 4.3 Jogador e presença — `T-PLY-*`
+| ID | Caso |
+|---|---|
+| `T-PLY-1` | `join` devolve cookie httpOnly; reload mantém o mesmo participante |
+| `T-PLY-2` | quiz `loaded`/`finished` ⇒ `404 QUIZ_NOT_FOUND` (mesma resposta de id inexistente) |
+| `T-PLY-3` | nome com 1 char / 21 chars / só espaços ⇒ 422 |
+| `T-PLY-4` | ordem de chegada no lobby não muda após reconexão de um jogador |
+| `T-PLY-5` | `allowLateJoin:false` + `running` ⇒ 409 |
+| `T-PLY-6` | jogador banido não reentra; `kick` permite reentrar |
+| `T-PLY-7` | rate limit de `join` (10/min/IP) ⇒ 429 com `Retry-After` |
 
-### 4.4 Validação de quiz
-- `T-QV-1` `true_false` com 3 alternativas ou 2 corretas → inválido.
-- `T-QV-2` `multi_choice` com 1 correta → inválido; com todas corretas → inválido.
-- `T-QV-3` quiz sem perguntas → `publishable:false` com `errors[]` não vazio.
-- `T-QV-4` `timeLimitSec` fora de 5–120 e `points` fora de 0–2000 → 422 com `path` correto.
+### 4.4 Partida — `T-WS-*` / `T-GAME-*`
+| ID | Caso |
+|---|---|
+| `T-WS-1` | sem `hello` em 10 s ⇒ socket fechado |
+| `T-WS-2` | frame > 64 KB ou não-JSON ⇒ erro + close |
+| `T-WS-3` | reconexão no meio da pergunta devolve estado com a seleção atual (`answer` trocável) |
+| `T-GAME-1` | trocar resposta antes do fechamento ⇒ vale **a última** |
+| `T-GAME-2` | resposta após `endsAt + 500 ms` ⇒ recusada (`answer_rejected`) |
+| `T-GAME-3` | todos os conectados responderam ⇒ pergunta fecha antes do tempo |
+| `T-GAME-4` | jogador desconectado não impede o fechamento por "todos responderam" (D-50) |
+| `T-GAME-5` | `lockOnFirstTap:true` ⇒ segundo `answer` recusado |
+| `T-GAME-6` | `showLeaderboard:false` ⇒ nenhum frame `leaderboard` ao jogador, mas `reveal` mantém contagens |
+| `T-GAME-7` | dois quizzes `running` ao mesmo tempo: respostas não se misturam (C-27/D-39) |
 
-### 4.5 Realtime
-- Todos os `T-WS-1..8` de `specs/06` §9, com `Clock` fake (nenhum `sleep` real; testes < 2 s).
+### 4.5 Segurança — `T-SEC-*`
+| ID | Caso |
+|---|---|
+| `T-SEC-1` | **varredura de gabarito**: partida completa com 3 jogadores; todo frame WS e toda resposta HTTP é serializada e o teste falha se aparecer índice correto antes do `reveal` |
+| `T-SEC-2` | `GET /api/q/{id}` de quiz `loaded` não revela nome do quiz (404 genérico) |
+| `T-SEC-3` | token comparado em tempo constante (teste unitário com tokens de tamanhos diferentes, sem panic) |
+| `T-SEC-4` | `Referrer-Policy: no-referrer` e CSP presentes no painel |
+| `T-SEC-5` | origem estranha em rota de escrita ⇒ 403 `WRONG_ORIGIN` |
+| `T-SEC-6` | path traversal em `/assets`/`/results` ⇒ 400/404, nunca conteúdo de fora |
+| `T-SEC-7` | nome de jogador com `<script>`/`\n` renderiza escapado (teste de componente) e não quebra o `.md` |
+| `T-SEC-8` | token/senha de admin **nunca** em log (captura do logger e varredura) |
 
-### 4.6 E2E (Playwright)
+### 4.6 Resultado — `T-RES-*`
+| ID | Caso |
+|---|---|
+| `T-RES-1` | nome completo × parcial (`-PARCIAL` antes do `.md`) |
+| `T-RES-2` | `stop` duas vezes ⇒ **um** arquivo, mesmo `resultFile` (D-42) |
+| `T-RES-3` | jogador desconectado aparece com pontos e estado `desconectado` (C-41) |
+| `T-RES-4` | nome de arquivo com `/`, `:`, `*`, espaço e acento é saneado |
+| `T-RES-5` | sem permissão de escrita em `results/` ⇒ erro ao admin e quiz **não** finalizado |
+| `T-RES-6` | duas partidas no mesmo segundo ⇒ sufixo `-2` |
+| `T-RES-7` | ranking com empate usa desempate de `07` §6 (tempo das corretas) |
+
+### 4.7 Scoring — `T-SC-*`
+As 15 linhas da tabela de [`07`](07-scoring.md) §4 + propriedades:
+`points >= 0`, `points <= basePoints + 300`, monotonicidade em `elapsedMs`, determinismo.
+
+## 5. Fixtures e utilidades
+
+| Item | Regra |
+|---|---|
+| Quiz de teste | `testdata/*.qqq.yaml` versionados (um válido, um inválido, um com campo desconhecido) |
+| Diretório de trabalho | sempre `t.TempDir()` — nenhum teste escreve no repo |
+| Tempo | interface `Clock` injetada; testes usam clock falso (nada de `time.Sleep`) |
+| Socket | cliente WS real contra `httptest.NewServer` (testa o protocolo de verdade) |
+| Golden files | `testdata/golden/*` para o `.md` de resultado e para o YAML reescrito — revisão humana no PR |
+
+## 6. E2E (Playwright)
+
 | ID | Jornada |
 |---|---|
-| `E2E-1` | host cria quiz de 3 perguntas e inicia sessão; 3 contextos de jogador entram, jogam, veem pódio |
-| `E2E-2` | reconexão: jogador fecha a aba no meio, reabre pelo PIN, mantém score |
-| `E2E-3` | relatório + download do CSV com 3 participantes |
-| `E2E-4` | assíncrono: gerar link, responder em outro contexto, ver revisão |
-| `E2E-5` | host tenta acessar quiz de outro host via URL → tela de erro 403 |
+| `E2E-1` | binário sobe em porta livre, painel lista 1 quiz (exemplo gerado), habilita e inicia; 3 contextos entram, respondem e veem o placar final |
+| `E2E-2` | jogador fecha a aba no meio da pergunta e reabre: volta para o mesmo ponto com a seleção anterior |
+| `E2E-3` | admin aperta parar no meio ⇒ arquivo `-PARCIAL.md` aparece no `results/` e o conteúdo tem a linha "parcial" |
+| `E2E-4` | importar um `.qqq.yaml` pela UI → aparece na lista → código do quiz visível em destaque |
+| `E2E-5` | jogador tenta entrar em quiz `loaded` digitando o código ⇒ "código não encontrado" |
 
-E2E usa um usuário seed e banco efêmero (`pnpm db:reset`). Sem `page.waitForTimeout` — use
-`expect(...).toBeVisible()` e `waitFor` de eventos (se aparecer `waitForTimeout`, o PR é rejeitado).
+Regras: nunca `page.waitForTimeout`; espere por evento/visibilidade. E2E roda contra o **binário real**
+(`make build && ./bin/quaquaquiz -p <porta livre>`), não contra o dev server.
 
-## 5. Testes de consistência e "leis do sistema"
+## 7. Qualidade de teste (revisão de PR)
 
-Rodar no fim de cada suíte de integração (podem ser um único `consistency.it.test.ts`):
+- Nome descreve comportamento (`TestPortScan_FallsBackWhenEightyIsTaken`), não `test2`.
+- Um motivo de falha por teste; sem dependência de ordem.
+- Sem `t.Skip` sem issue; sem mock de arquivo quando `t.TempDir()` resolve.
+- Toda invariante de segurança tem teste de **varredura**, não de prosa (T-SEC-1).
+- Erro de panic em handler é falha de teste: `recover` não é resposta.
 
-1. `participants.score == SUM(answers.points_awarded)` para todas as sessões.
-2. `COUNT(answers) <= COUNT(participants) * COUNT(questions)` por sessão.
-3. Nenhum `answer.question_id` fora de `session.question_order`.
-4. `sessions.pin` único entre sessões com status ativo.
-5. `questions.position` contíguo por quiz; `choices.position` contíguo por pergunta.
-6. `isCorrect` recalculado por `computeScore` bate com o armazenado (amostra de 50 respostas).
+## 8. CI (GitHub Actions)
 
-## 6. Qualidade de teste (regras de revisão)
+| Job | Comando |
+|---|---|
+| `lint` | `golangci-lint run` + `pnpm lint` |
+| `test` | `go test -race ./... -coverprofile` + `pnpm test` + gate de cobertura |
+| `contract` | `npx @redocly/cli lint specs/openapi.yaml` (0 erros) |
+| `build` | `make build` (Linux) + smoke: subir, `curl /healthz`, matar |
+| `e2e` | `make test-e2e` (artefatos: trace/print em falha) |
+| `security` | `govulncheck ./...` + `pnpm audit --prod` |
 
-- Nome do teste descreve comportamento: `rejects answer after deadline plus grace` ✅ /
-  `test2` ❌.
-- Arrange-Act-Assert visível; um motivo de falha por teste.
-- Sem dependência de ordem entre testes; sem estado global mutável entre arquivos.
-- Fixtures em `apps/server/src/test/factories.ts` (`makeQuiz()`, `makeQuestion()`, `makeUser()`),
-  com valores válidos por padrão e override por parâmetro.
-- Nenhum teste usa `Date.now()` direto: injete `Clock`.
-- Não mocke o banco em teste de integração (mock de banco esconde o bug que importa).
-- Mock só em: e-mail/SMTP (não existe no MVP), `sharp` (teste de upload pode usar imagem real de
-  1×1), rede externa.
-
-## 7. CI (GitHub Actions) — jobs
-
-1. `install` → `pnpm install --frozen-lockfile`
-2. `lint` → `pnpm lint`
-3. `typecheck` → `pnpm typecheck`
-4. `test` (com service Postgres 16) → `pnpm test --coverage` + gate de cobertura
-5. `contract` → `pnpm test:contract`
-6. `build` → `pnpm build`
-7. `e2e` (needs build) → `pnpm test:e2e` (artefatos: trace + screenshots em falha)
-8. `audit` → `pnpm audit --prod`
-
-`main` só recebe merge com 1–7 verdes. Job de carga roda semanal (não bloqueia PR).
-
-## 8. Depuração (quando algo quebra)
-
-1. Reproduza com o menor teste possível (unitário, não e2e).
-2. Leia o erro real — não reformule o código no escuro.
-3. `git bisect` se o comportamento mudou sem teste novo.
-4. Corrija a causa, não o sintoma; adicione teste de regressão com o nome do bug.
+`main` só recebe merge com todos verdes.

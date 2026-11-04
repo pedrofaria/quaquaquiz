@@ -1,5 +1,14 @@
 # 14 — Registro de decisões (ADR)
 
+> ⚠️ **Os ADRs 0001–0015 abaixo são do draft (Node/Postgres/Docker) e foram revogados** pelo pivot
+> de 2026-11-03 — mapa de revogação em [`16-project-constraints.md`](16-project-constraints.md) §4.
+> Continuam válidos apenas: **ADR-0005** (multi_choice all-or-nothing), **ADR-0008** (WS nativo),
+> **ADR-0011** (pt-BR) e **ADR-0015** (scoring).
+>
+> **Novos ADRs começam em `ADR-0100`** e vão no fim deste arquivo, no mesmo formato
+> (`specs/templates/adr.md`). Decisão do dono do produto (C-xx em `CAPTURE`) **não** é ADR — ela vive
+> nos docs numerados; ADR é para escolha técnica do agente.
+
 > ⚠️ **SUPERADO pelo pivot de 2026-11-03** (`specs/16-project-constraints.md`): binário único,
 > tudo em memória, quiz em YAML, resultado em MD. Não implemente este documento; ele será
 > reescrito. Ver `CAPTURE` C-02…C-07.
