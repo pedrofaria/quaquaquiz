@@ -107,7 +107,7 @@ Regra: **se não está na §2, não implemente.** Ideias novas vão para a §6.
 | Perguntas por quiz | 100 |
 | Alternativas por pergunta | 2–6 |
 | PIN | 6 dígitos, único entre sessões `lobby|running` |
-| Apelido | **até 64 caracteres** (C-30 substitui o 2–20 do draft) |
+| Apelido | **2–20 caracteres** (C-31 confirma o valor do draft) |
 | Tamanho de upload | 2 MB |
 | Rate limit de resposta | 1 por pergunta por participante |
 

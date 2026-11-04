@@ -17,8 +17,8 @@ Em ambos os casos o jogador cai na **tela de inicialização do quiz**.
 
 | Elemento | Regra |
 |---|---|
-| Campo nome | **máximo 64 caracteres** (C-30) |
-| Botão | **Entrar** — só habilita com nome não vazio |
+| Campo nome | **2 a 20 caracteres** (C-31 — corrige o "até 64" de C-30) |
+| Botão | **Entrar** — só habilita com nome válido |
 | Ao entrar | **uma sessão de jogador é criada** e os dados vão para um **cookie** |
 
 **Persistência por cookie (decorrência central):** recarregar a página (`F5`, tela bloqueada, celular
@@ -34,10 +34,12 @@ que dormiu) **não pode perder o jogador** — nome, sessão e estado são resta
 5. LOBBY: aguarda o administrador iniciar
    └─ vê os nomes de todos os conectados, EM ORDEM DE CHEGADA
 6. administrador inicia → pergunta atual é exibida
-   └─ vê o enunciado + TODAS as opções
-   └─ escolhe uma e aperta [Enviar]
+   └─ vê o enunciado + TODAS as opções + tempo restante (C-38)
+   └─ TOQUE ÚNICO seleciona a opção (não há botão Enviar)
+   └─ pode TROCAR a seleção enquanto a pergunta estiver aberta (C-32)
 7. quando o tempo acaba OU todos responderam:
-   └─ PLACAR PARCIAL: os 5 primeiros, depois "…", e a SUA posição
+   └─ PARCIAL: total de pessoas por opção, com a opção CORRETA em destaque
+      + placar parcial top 5 · "…" · sua posição (só se showLeaderboard)
 8. repete 6–7 até acabarem as perguntas
 9. FIM: placar geral com TODOS os usuários ativos e suas pontuações
 ```
@@ -49,8 +51,8 @@ que dormiu) **não pode perder o jogador** — nome, sessão e estado são resta
 | `entering` | digitação do nome |
 | `connecting` | conectando (WS) — com indicação visível |
 | `lobby` | nomes conectados por ordem de chegada |
-| `question` | pergunta + opções + botão Enviar |
-| `answered` | resposta enviada, aguardando fechamento |
+| `question` | pergunta + opções + tempo restante; seleção tocável |
+| `answered` | opção selecionada (editável até fechar), aguardando fechamento |
 | `partial_score` | top 5 + "…" + minha posição |
 | `finished` | placar geral completo |
 | `offline` | reconectando / servidor indisponível |
@@ -67,8 +69,13 @@ que dormiu) **não pode perder o jogador** — nome, sessão e estado são resta
 | D-50 | "Todos responderam" precisa ser detectado no **servidor** (contagem de conectados ativos × respostas recebidas), senão um jogador desconectado trava o fechamento |
 | D-51 | Reiniciar o servidor **apaga tudo** (memória): o cookie do jogador aponta para uma sessão que não existe mais ⇒ tela `unavailable` com instrução de reentrar, nunca erro cru |
 | D-52 | A ordem de chegada exibida no lobby é a ordem de entrada no servidor, não a ordem de conexão do socket (que pode reconectar e ir para o fim) |
-| D-53 | O botão **[Enviar]** é ação explícita: escolher a opção **não** envia sozinha (o jogador precisa confirmar) |
-| D-54 | O jogador precisa saber **que a resposta foi aceita** (`answered`) antes do fechamento — silêncio = ansiedade e duplo toque |
+| D-53 | **Toque único seleciona** (sem botão Enviar); a seleção **pode ser trocada** enquanto a pergunta está aberta — vale a **última** seleção no instante do fechamento (C-32) |
+| D-53b | Se `config.singleTapLock`(nome ⏳ P-65) estiver ligado, o **primeiro toque trava** a resposta: não pode trocar, e a UI precisa deixar isso claro antes do toque |
+| D-54 | O jogador precisa ver **qual opção está selecionada** e que ainda pode trocar (texto tipo "toque em outra opção para trocar") — sem confirmação, o jogador não sabe se a resposta contou |
+| D-55 | Como não há botão Enviar, o servidor deve **registrar cada seleção** (ou, no mínimo, garantir que a última seleção chegue antes do fechamento — flush no `question_closed`) |
+| D-56 | A parcial mostra **contagem por opção** (só números, sem nomes) **e** destaca a opção correta + a escolha do próprio jogador (C-33) |
+| D-57 | A parcial **só** inclui o leaderboard se `showLeaderboard: true` (C-34); as contagens por opção aparecem sempre |
+| D-58 | Tempo restante **visível** para o jogador (C-38) — é o relógio do servidor, não um contador local |
 
 ## 5. Conflitos com o draft anterior (registro honesto)
 
@@ -84,11 +91,13 @@ que dormiu) **não pode perder o jogador** — nome, sessão e estado são resta
 | # | Questão | Impacto |
 |---|---|---|
 | P-56 | Nome **duplicado** no mesmo quiz: permitido ou bloqueado? | identificação no lobby/placar |
-| P-57 | Se `showLeaderboard: false`, o jogador **ainda** vê o placar parcial? (a fala do dono não condiciona) | semântica da config |
-| P-58 | Na parcial, o jogador descobre se **acertou** e qual era a resposta certa? (a fala não diz) | pedagogia vs suspense |
-| P-59 | No placar final, "usuários ativos" = conectados no fim? que responderam ≥1? que não foram expulsos? | quem aparece na lista |
-| P-60 | Quem entra com `allowLateJoin: true` **no meio**: cai direto na pergunta atual ou espera a próxima? | UX de entrada tardia |
-| P-61 | Duas abas no mesmo celular compartilham o cookie ⇒ mesmo jogador ou dois? | identidade |
-| P-62 | Depois de **[Enviar]**, pode **mudar** a resposta? | integridade |
-| P-63 | Tempo esgotado **sem** resposta: qual mensagem/tela? | UX |
-| P-64 | O jogador vê o **tempo restante** (barra/contagem)? A fala não menciona. | UI da pergunta |
+| ~~P-57~~ | ~~`showLeaderboard:false` mostra parcial?~~ | **RESOLVIDA (C-34): não** — sem leaderboard para o jogador |
+| ~~P-58~~ | ~~revelar acerto na parcial~~ | **RESOLVIDA (C-33): mostra contagem por opção + destaca a correta + leaderboard parcial** |
+| **P-59** | **Reformulada:** no placar final, quem deve aparecer? (a) todo mundo que entrou no quiz, mesmo quem saiu/foi expulso; (b) só quem estava conectado no fim; (c) só quem respondeu ao menos 1 pergunta | quem entra na lista final e no MD |
+| ~~P-60~~ | ~~late join~~ | **RESOLVIDA (C-35): entra e espera a PRÓXIMA pergunta** |
+| ~~P-61~~ | ~~duas abas~~ | **RESOLVIDA (C-36): é o mesmo jogador — o cookie resolve** |
+| ~~P-62~~ | ~~mudar a resposta~~ | **RESOLVIDA (C-32): pode trocar; config para travar no primeiro toque** |
+| ~~P-63~~ | ~~tela de tempo esgotado~~ | **RESOLVIDA (C-37): sim, existe** |
+| ~~P-64~~ | ~~tempo restante visível~~ | **RESOLVIDA (C-38): sim** |
+| **P-65** | Nome do campo de config que torna a resposta travada no primeiro toque (ex.: `lockOnFirstTap`, `singleTap`) | schema do YAML (`18`) |
+| **P-66** | `showLeaderboard: false` esconde também o **placar final** (o "todos os usuários e pontuação" da fala)? | UI final do jogador |

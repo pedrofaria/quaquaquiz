@@ -72,6 +72,15 @@ na tabela do doc, não preenchida por dedução.
 | C-28 | 2026-11-03 | [escopo] | P-54 → finalização **automática e manual**, as duas possíveis. |
 | C-29 | 2026-11-03 | [dados] | P-55 → a marca de parcial vai **no nome do arquivo** (`…-PARCIAL.md`). |
 | C-30 | 2026-11-03 | [escopo][ux] | Fluxo do jogador: raiz (digita id) **ou** link/QR → tela de inicialização (nome de **até 64 chars**) → **[Entrar]** → sessão criada e **guardada em cookie** (reload não perde) → conecta por **WebSocket** → lobby (nomes por **ordem de chegada**) → admin inicia → pergunta + opções → escolhe e **[Enviar]** → fim do tempo **ou** todos responderam → **placar parcial: top 5, "…", sua posição** → repete → fim: **placar geral com todos os usuários ativos**. Detalhado em [`20-player-flow.md`](20-player-flow.md). |
+| C-31 | 2026-11-03 | [ux] | Correção de C-30: nome do jogador é **2 a 20 caracteres** (não 64). |
+| C-32 | 2026-11-03 | [ux] | Correção de C-30: **não** existe escolher+enviar — é **toque único**, e o jogador **pode alterar** a resposta; opcionalmente uma **configuração** torna a resposta travada no primeiro toque. |
+| C-33 | 2026-11-03 | [ux] | P-58 → na parcial: **total de pessoas por resposta**, com a **opção correta em destaque**, + parcial do leaderboard. |
+| C-34 | 2026-11-03 | [ux] | P-57 → `showLeaderboard: false` ⇒ jogador **não** vê placar. |
+| C-35 | 2026-11-03 | [ux] | P-60 → late join entra e espera a **próxima** pergunta. |
+| C-36 | 2026-11-03 | [ux] | P-61 → duas abas = **um jogador** ("o cookie da sessão deve resolver isso"). |
+| C-37 | 2026-11-03 | [ux] | P-63 → existe tela de **tempo esgotado**. |
+| C-38 | 2026-11-03 | [ux] | P-64 → jogador **vê o tempo restante**. |
+| C-39 | 2026-11-03 | [ux] | P-59 → dono não entendeu; pergunta reformulada (quem aparece no placar final), **em aberto**. |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).

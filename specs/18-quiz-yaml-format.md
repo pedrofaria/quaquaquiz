@@ -48,7 +48,8 @@ questions:
 |---|---|---|---|
 | `randomizeQuestions` | bool | `true` | embaralha a ordem das perguntas no início da partida |
 | `randomizeChoices` | bool | `true` | embaralha a ordem das alternativas **na visão do jogador** |
-| `showLeaderboard` | bool | `true` | exibe placar para os participantes |
+| `showLeaderboard` | bool | `true` | **se `false`, o jogador NÃO vê placar** (nem parcial, nem posição) — C-34. As contagens por opção continuam aparecendo (`20` D-56) |
+| `lockOnFirstTap` ⏳ nome (P-65) | bool | — | se `true`, o **primeiro toque** na alternativa trava a resposta (não pode trocar). Default = **false** (pode trocar até fechar) — C-32 |
 | `allowLateJoin` | bool | `false` | permite entrar depois que a partida começou |
 | `speedScoring` | bool | `true` | ativa bônus por velocidade na pontuação (ver [`07-scoring`](07-scoring.md)) |
 | `questionTime` | duração | `30s` | tempo por pergunta; formato de `time.ParseDuration` do Go (`30s`, `1m`, `45s`) |
@@ -149,6 +150,8 @@ Ou seja: com poucos quizzes o retry quase nunca dispara; com dezenas, dispara co
 | ~~P-39~~ | ~~faixa do id~~ | **RESOLVIDA (C-13): 1000–9999** |
 | ~~P-40~~ | ~~id aparece na tela~~ | **RESOLVIDA (C-15): sim — o id é exibido na tela como código do quiz, além de estar no link/QR** |
 | **P-41** | Se link/QR morre a cada reboot (P-37+P-38), isso é aceitável ou o id deve ser estável? Opções: (a) aceitar como está; (b) gravar `id:` no `.qqq.yaml`; (c) derivar o id de um hash do nome do arquivo | muda se um QR impresso/projetado continua válido depois de reiniciar |
+| **P-65** | Nome final do campo `lockOnFirstTap` (alternativas: `singleTap`, `lockAnswer`) | schema público do YAML |
+| **P-66** | `showLeaderboard: false` também esconde o **placar final** (que a fala do jogador descreve como "todos os usuários e pontuação")? | semântica da config |
 
 ## 6. Regra de compatibilidade (proposta, a confirmar em P-34)
 
