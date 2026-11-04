@@ -43,13 +43,15 @@ Escopo:
 
 **Aceite:**
 ```bash
-make verify                          # verde
-make build                           # gera bin/quaquaquiz (único arquivo)
+go test -race ./...    # desde já: concorrência é o coração deste produto
+make verify            # verde
+make build             # gera bin/quaquaquiz (único arquivo)
 ./bin/quaquaquiz                     # Painel: http://<ip-lan>:<porta>/admin?token=...
 curl -s localhost:<porta>/healthz    # {"status":"ok"}
 ```
 - `go test ./internal/config` prova: 80 ocupada → 8000; 8000+8001 ocupadas → 8002; `-p 8123` ocupada → **falha** explícita.
-- Rodar sem nenhum `.qqq.yaml` ao lado **não** quebra (lista vazia).
+- Rodar sem nenhum `.qqq.yaml` ao lado **não** quebra (em M0 não existe lista ainda; a geração do
+  `exemplo.qqq.yaml` chega na M2, V-14).
 
 ---
 
@@ -72,6 +74,9 @@ Escopo (`internal/quiz`):
 
 Escopo:
 - `internal/admin/discovery`: varre o diretório do executável; id **1000–9999** único com retry, **em memória**; re-scan a cada 3 s (V-12); YAML inválido vira item com `error` (D-08/D-09).
+- **Como a UI fica sabendo:** a tela de lista **faz polling** de `GET /api/admin/quizzes` a cada 3 s
+  enquanto estiver aberta. O WebSocket **não** serve a lista — ele é só da sala (`05` §7.1). Isso
+  mantém a M2 sem WS e evita um canal de eventos para dados que mudam raramente.
 - Se não houver nenhum quiz, gera `exemplo.qqq.yaml` (V-14).
 - Middleware `requireToken` (query `?token=` ou header `X-QQ-Token`) ⇒ 403 sem detalhe.
 - `GET /api/admin/quizzes`; estado inicial `loaded`.
@@ -88,8 +93,14 @@ Escopo:
 Escopo:
 - `GET /api/admin/quizzes/:id` (com gabarito) · `PUT` (grava YAML + `.bak`, V-17) · `POST /api/admin/import` (multipart, valida antes de gravar, V-02) · `POST /api/admin/quizzes`.
 - Máquina de estados de `19`: `enable` (loaded→enabled) · `disable` · `start` (exige ≥1 conectado) · `stop` (running→finished, grava resultado).
-- Tela do quiz: edição, **compartilhar** (link + QR + **código em destaque**), conectados, iniciar/parar, prévia de placar.
-- Edição só em `loaded` (V-16).
+- Tela do quiz com **dois modos**: `Visualizar` (somente leitura — perguntas, gabarito, config; C-22
+  passo 3c) e `Editar` (formulário que grava via `PUT`). Edição só em `loaded` (V-16).
+- **Compartilhar**: link + QR (gerado no frontend com `qrcode`) + **código de 4 dígitos em destaque**
+  (C-15). Enquanto o quiz estiver `loaded`, a UI explica que o código não funciona (gate de revisão).
+- Estados da máquina de `19` na UI: um botão primário por estado (`Habilitar` → `Iniciar` →
+  `Finalizar`), sempre com o motivo quando desabilitado (ex.: "precisa de pelo menos 1 jogador").
+- Depois de finalizar, o quiz volta a **`loaded`** (L-5/L-6) e o painel mostra o `resultFile` da
+  última partida — sem isso o admin perde a referência do arquivo que acabou de ser gravado.
 
 **Testes:** `T-ADM-6` idempotência enable/disable · `T-ADM-7` start com 0 jogadores ⇒ 409 · `T-ADM-8` `.bak` + arquivo relido igual · `T-ADM-9` import inválido não grava · `T-ADM-10` editar em `running` ⇒ 409.
 
@@ -102,10 +113,13 @@ Escopo:
 Escopo:
 - `GET /api/q/:id` (meta pública; `loaded` ⇒ 404 genérico) · `POST /api/q/:id/join` (nome 2–20, cria participante, cookie `qq_participant` httpOnly) · `GET /ws`.
 - Hub de salas em memória com **estado por quiz** (mapa + mutex, D-39/D-40) e presença por heartbeat.
-- Eventos: `hello`/`hello_ok`, `lobby` (ordem de chegada), `state`, `ping`/`pong`.
-- Frontend: `/` (entrada por código) → `/q/:id` (nome + Entrar) → `/q/:id/lobby`; admin vê a lista ao vivo.
+- Eventos: `hello`/`hello_ok`, `lobby` (ordem de chegada), `ping`/`pong` (`05` §7.3/§7.4).
+- **Admin também abre socket** — `/ws?token=…&quiz=<id>` — porque o navegador não manda header no
+  handshake; sem isso a lista de conectados não atualiza ao vivo (`05` §7.1).
+- Frontend: `/` (entrada por código) → `/q/:id` (nome + Entrar) → `/q/:id/lobby`; painel do quiz vê a
+  lista de conectados ao vivo (e continua puxando `/participants` por HTTP como fallback).
 
-**Testes:** `T-PLY-1` cookie sobrevive a reload · `T-PLY-2` quiz `loaded` ⇒ 404 · `T-PLY-3` nome inválido ⇒ 422 · `T-PLY-4` ordem estável após reconexão · `T-WS-1` sem `hello` em 10 s ⇒ fecha.
+**Testes:** `T-PLY-1` cookie sobrevive a reload · `T-PLY-2` quiz `loaded` ⇒ 404 · `T-PLY-3` nome inválido ⇒ 422 · `T-PLY-4` ordem estável após reconexão · `T-WS-1` sem `hello` em 10 s ⇒ fecha · `T-WS-2` frame > 64 KB ⇒ `BAD_FRAME` + close · `T-WS-9` socket de admin sem token ⇒ `UNAUTHORIZED` + close 4403 · `T-WS-10` segundo socket da mesma identidade fecha o anterior (4409).
 
 **Aceite:** 3 navegadores entram e os 3 nomes aparecem no painel em ≤ 1 s.
 
@@ -115,6 +129,10 @@ Escopo:
 
 Escopo:
 - Evento `question` (enunciado + alternativas **sem gabarito**) com `endsAt` do servidor; `answer` com **toque alterável** (vale a última seleção, D-53/D-55); `lockOnFirstTap` quando ligado (V-10).
+- **`randomizeChoices`**: a ordem de exibição é sorteada **no servidor** no início da pergunta; o
+  índice que o cliente manda é o da ordem exibida e o servidor traduz para o índice original antes de
+  corrigir (`18` S-02). O mapa exibido→original **nunca** vai ao cliente.
+- Evento `progress` (só admin, 1/s) para a prévia do painel (`05` §7.4).
 - Fechamento por **tempo** ou **todos responderam** (D-50, tolerante a desconectados).
 - `reveal`: contagem por alternativa + correta + pontos do jogador (D-56); leaderboard top 5 + posição **só se `showLeaderboard`** (D-57).
 - Pontuação: portar `specs/reference/scoring.reference.ts` para `internal/session/scoring.go` com as 15 linhas da tabela de `07` §4.
@@ -177,6 +195,24 @@ Tag **`v0.1.0`**.
 ```
 M0 ─► M1 ─► M2 ─► M3 ─► M4 ─► M5 ─► M6 ─► M7 ─► M8
 ```
+
+## Revisão do roadmap (2026-11-03)
+
+Auditoria feita depois de escrever o roadmap, comparando com `05`, `18`, `19` e `20`. Sete furos
+encontrados e corrigidos:
+
+| # | Furo | Correção |
+|---|---|---|
+| R1 | O WS não dizia **como o admin se identifica** — e navegador não manda header no handshake | `05` §7.1: admin usa `/ws?token=…&quiz=<id>`; sem isso a lista de conectados nunca atualizaria ao vivo |
+| R2 | Nenhum doc dizia **quem recebe cada evento** (jogador × admin) | `05` §7.4 ganhou coluna "quem" e o evento `progress` (só admin) |
+| R3 | A lista de quizzes "atualiza a cada 3 s" sem dizer por qual canal | M2: **polling HTTP**; WS fica só para a sala |
+| R4 | M0 dizia "lista vazia" mas V-14 manda gerar `exemplo.qqq.yaml` | M0 esclarece que a lista só existe a partir da M2 |
+| R5 | `randomizeChoices` não aparecia no plano, embora mude o significado do índice enviado | M5: sorteio e tradução **no servidor**, mapa exibido→original nunca vai ao cliente |
+| R6 | Faltava a tela **read-only** de visualização do quiz (C-22 passo 3c) | M3: dois modos (Visualizar / Editar) |
+| R7 | `stop` deixava o quiz em `finished`, sem dizer como ele volta a rodar | M3: após finalizar, volta a `loaded` e o painel exibe o `resultFile` |
+
+Não corrigido (risco aceito, por decisão de produto): reiniciar o servidor apaga partidas e invalida
+link/QR (R3 + P-41); e `-race` só é obrigatório a partir da M0 por escolha, não por bloqueio técnico.
 
 ## Specs por milestone
 

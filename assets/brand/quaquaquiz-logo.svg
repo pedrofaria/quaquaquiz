@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="quaquaquiz">
+  <title>quaquaquiz</title>
+  <g transform="translate(20 20) scale(.96)">
+    
+  <g>
+    <!-- silhueta (contorno unificado) -->
+    <g fill="#14161f" stroke="#14161f" stroke-width="17" stroke-linejoin="round">
+      <path d="M 62 196 L 6 148 L 30 208 L 52 232 Z"/><path d="M 118 132 L 222 148 L 216 214 L 112 200 Z"/><ellipse cx="140" cy="228" rx="108" ry="74"/><circle cx="170" cy="96" r="64"/>
+    </g>
+    <g fill="#FFD24A" stroke="none">
+      <path d="M 62 196 L 6 148 L 30 208 L 52 232 Z"/><path d="M 118 132 L 222 148 L 216 214 L 112 200 Z"/><ellipse cx="140" cy="228" rx="108" ry="74"/><circle cx="170" cy="96" r="64"/>
+    </g>
+    <!-- boca: cavidade escura -->
+    <path d="M 216 82 L 306 88 L 300 128 L 216 118 Z" fill="#6E2417" stroke="#14161f"
+          stroke-width="6" stroke-linejoin="round"/>
+    <!-- bico superior -->
+    <path d="M 212 76 C 248 62 292 68 308 82 C 314 90 306 100 292 102 L 212 100 Z"
+          fill="#FF9034" stroke="#14161f" stroke-width="8" stroke-linejoin="round"/>
+    <!-- bico inferior -->
+    <path d="M 212 104 C 238 108 268 116 288 126 C 286 140 268 146 246 141
+             C 226 136 214 122 212 110 Z"
+          fill="#E97220" stroke="#14161f" stroke-width="8" stroke-linejoin="round"/>
+    <!-- narina -->
+    <ellipse cx="248" cy="84" rx="6" ry="4" fill="#14161f" opacity=".55"/>
+    <!-- topete -->
+    <g fill="none" stroke="#14161f" stroke-width="9" stroke-linecap="round">
+      <path d="M 138 44 C 138 26 148 14 164 10"/>
+      <path d="M 158 36 C 164 22 178 12 194 10"/>
+    </g>
+    <!-- olho -->
+    <ellipse cx="188" cy="80" rx="22" ry="24" fill="#fff" stroke="#14161f" stroke-width="7"/>
+    <circle cx="196" cy="82" r="11" fill="#14161f"/>
+    <circle cx="190" cy="72" r="4.6" fill="#fff"/>
+    <!-- sobrancelha -->
+    <path d="M 166 46 C 176 38 200 38 214 46" fill="none" stroke="#14161f"
+          stroke-width="9" stroke-linecap="round"/>
+    <!-- brilho inferior -->
+    <path d="M 78 266 C 108 288 158 292 194 274" fill="none" stroke="#FFF6E0"
+          stroke-width="10" stroke-linecap="round" opacity=".5"/>
+    
+    <g fill="#F0B429" stroke="#14161f" stroke-width="7" stroke-linejoin="round">
+      <path d="M 100 214 C 96 188 132 176 170 184 C 190 188 200 198 198 208 C 176 228 124 240 100 214 Z"/>
+    </g>
+    <path d="M 112 214 C 132 202 160 198 178 202" fill="none" stroke="#14161f"
+          stroke-width="6" stroke-linecap="round" opacity=".4"/>
+  <g fill="none" stroke="#FFF6E0" stroke-width="12" stroke-linecap="round">
+    <path d="M 312 74 C 332 90 332 112 312 128"/>
+    <path d="M 346 50 C 378 74 378 130 346 154" opacity=".68"/>
+    <path d="M 382 26 C 424 58 424 146 382 178" opacity=".38"/>
+  </g>
+  </g>
+  </g>
+  <text x="372" y="196" fill="#14161f"
+        font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+        font-size="150" font-weight="800" letter-spacing="-6">quaquaquiz</text>
+  <text x="378" y="256" fill="#5B4BFF" opacity=".9"
+        font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+        font-size="42" font-weight="600" letter-spacing="2">quiz ao vivo e assíncrono</text>
+</svg>

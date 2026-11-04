@@ -35,7 +35,7 @@
 | V-09 | P-66 | `showLeaderboard:false` esconde a parcial **e** o placar final **do jogador**; admin e `.md` continuam completos | coerência: a config é sobre o que o jogador vê |
 | V-10 | P-65 nome do campo | **`lockOnFirstTap`** | descreve exatamente o comportamento |
 | V-11 | P-68 estado no MD | o `.md` marca `conectado` / `desconectado` / `removido` por jogador | sem isso a lista final fica inexplicável |
-| V-12 | P-19 re-scan do diretório | recalcula ao abrir a lista **e** a cada **3 s** enquanto o painel estiver aberto (via WS) | arquivo novo aparece sem reiniciar |
+| V-12 | P-19 re-scan do diretório | recalcula ao abrir a lista **e** a cada **3 s** enquanto a lista estiver aberta, por **polling HTTP** (`GET /api/admin/quizzes`) — o WS é só da sala | evita um canal de eventos para dado que muda raramente |
 | V-13 | P-43 tela projetor | **não** na v0: código + QR em destaque no painel do quiz | menos telas para a v0; projetor vira backlog |
 | V-14 | P-11 exemplo no 1º run | se o diretório **não tiver nenhum** `.qqq.yaml`, o binário grava um `exemplo.qqq.yaml` | zero config de verdade: roda e já tem o que testar |
 | V-15 | P-23 link antes de iniciar | link/QR válidos já em `enabled`; o jogador vê "aguardando o início" | é o lobby |

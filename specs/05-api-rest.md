@@ -136,40 +136,71 @@ nunca sobrescreve arquivo existente (nesse caso `409 INVALID_STATE` com `detail`
 `stop` é **idempotente** (D-42): chamar duas vezes devolve o mesmo `resultFile`, sem sobrescrever.
 Se a gravação falhar ⇒ `500 RESULT_WRITE_FAILED` e o quiz **permanece** `running` (D-32).
 
-## 7. Tempo real
+## 7. Tempo real (WebSocket)
 
-O WebSocket em `/ws` é especificado no **doc do jogador** ([`20`](20-player-flow.md) §3–§4) e no
-contrato de eventos abaixo; o protocolo antigo (handshake com `participantToken`, 200 jogadores,
-`PIN`) está **superado**.
+Endpoint único: `GET /ws`. Comportamento do jogador em
+[`20`](20-player-flow.md) §3–§4. O protocolo antigo (`participantToken`, `PIN`, 200 jogadores) está
+**superado** — não implemente.
 
-### Envelope
+### 7.1 Identidade e autorização do socket
+
+O navegador **não** consegue mandar header no handshake do WebSocket, então:
+
+| Quem | Como se identifica | Resultado |
+|---|---|---|
+| Jogador | cookie `qq_participant` (enviado automaticamente no handshake) | socket vinculado ao **seu** quiz e ao seu participante |
+| Admin | **token na query**: `/ws?token=<boot-token>&quiz=<id>` | socket vinculado àquele quiz, com poderes de painel |
+
+- Token inválido/ausente ⇒ o servidor aceita a conexão e responde `error {code:"UNAUTHORIZED"}` e
+  fecha com code `4403`. (Fechar depois de responder é mais depurável que recusar o upgrade.)
+- Jogador sem cookie ⇒ `error {code:"NO_SESSION"}` + close `4401`.
+- **Um socket por identidade**: ao conectar de novo, o anterior é fechado (`4409`) — o mesmo celular
+  com duas abas não duplica jogador (C-36).
+- O admin pode abrir socket para **qualquer quiz** (inclusive `loaded`, para ver o lobby antes de
+  habilitar? **não** — só `enabled`/`running`, o resto é HTTP).
+
+### 7.2 Envelope
+
 ```json
 { "v":1, "type":"<evento>", "ts":1729000000000, "data": { } }
 ```
-`ts` em ms epoch **do servidor**. Mensagem > 64 KB ou não-JSON ⇒ `error` + fecha o socket.
+`ts` em ms epoch **do servidor**. Frame > 64 KB ou não-JSON ⇒ `error {code:"BAD_FRAME"}` + close.
 
-### Cliente → servidor
-| type | data | quem |
-|---|---|---|
-| `hello` | `{}` | todos (a identidade vem do cookie); responde `hello_ok` com o estado |
-| `answer` | `{ "choice": 2 }` | jogador (índice **na ordem exibida**); repetir = trocar (D-53) |
-| `ping` | `{}` | todos |
+### 7.3 Cliente → servidor
 
-### Servidor → cliente
-| type | data | quando |
-|---|---|---|
-| `hello_ok` | `{state, participant?, quiz:{id,name,state}, serverTime, endsAt?}` | handshake / reconexão |
-| `lobby` | `{participants:[{id,name}]}` | mudança na lista (ordem de chegada) |
-| `question` | `{index, total, prompt, choices:[{index,text}], endsAt}` | pergunta aberta — **sem gabarito** |
-| `answer_accepted` | `{choice, changed:boolean}` | confirmação (ou troca) |
-| `answer_locked` | `{}` | quando `lockOnFirstTap` travou |
-| `reveal` | `{index, correct, counts:[n,…], points?, myChoice?}` | pergunta fechada |
-| `leaderboard` | `{top:[{name,score}], me:{rank,score}?}` | só se `showLeaderboard` (D-57) |
-| `finished` | `{ranking:[{rank,name,score,state}], me?}` | fim da partida |
-| `timeout` | `{index}` | jogador não respondeu (P-63) |
-| `error` | `{code, message}` | erro pontual (não fecha) |
+| type | data | quem | efeito |
+|---|---|---|---|
+| `hello` | `{}` | todos | servidor identifica pelo cookie/token e responde `hello_ok` |
+| `answer` | `{ "choice": 2 }` | jogador | índice **na ordem exibida**; repetir = **trocar** (D-53) |
+| `ping` | `{}` | todos | responde `pong` (heartbeat de 15 s) |
 
-**Regra inviolável:** nenhum frame antes de `reveal` contém a alternativa correta (teste `T-SEC-1`).
+### 7.4 Servidor → cliente
+
+Coluna **quem** = destinatário. Nenhum evento de painel vai para jogador, e vice-versa.
+
+| type | data | quem | quando |
+|---|---|---|---|
+| `hello_ok` | `{role, quiz:{id,name,state}, serverTime, state, me?}` | todos | handshake/reconexão |
+| `lobby` | `{participants:[{id,name,connected}]}` | jogador + admin | entrada/saída/expulsão (ordem de chegada) |
+| `question` | `{index, total, prompt, choices:[{index,text}], endsAt}` | jogador + admin | pergunta aberta — **sem gabarito** |
+| `progress` | `{index, answered, participants}` | **só admin** | a cada 1 s durante a pergunta |
+| `answer_accepted` | `{choice, changed:boolean}` | jogador | confirmação/troca do próprio voto |
+| `answer_locked` | `{}` | jogador | `lockOnFirstTap` travou a resposta |
+| `reveal` | `{index, correct, counts:[n,…], points?, myChoice?}` | jogador + admin | pergunta fechada (`points`/`myChoice` só para o jogador) |
+| `leaderboard` | `{top:[{name,score}], me?:{rank,score}}` | jogador (se `showLeaderboard`) + admin (sempre) | após o `reveal` |
+| `finished` | `{ranking:[{rank,name,score,state}], me?}` | jogador + admin | fim da partida |
+| `timeout` | `{index}` | jogador | não respondeu (P-63) |
+| `error` | `{code, message}` | alvo do erro | erro pontual, **não** fecha |
+| `pong` | `{serverTime}` | quem pediu | heartbeat |
+
+**Regra inviolável:** nenhum frame antes de `reveal` contém o índice correto — nem para o admin
+(a tela do painel pode estar projetada). Teste `T-SEC-1`.
+
+### 7.5 Fechamento de pergunta
+
+O servidor fecha quando **`now >= endsAt`** ou quando **todos os jogadores conectados** já
+responderam (D-50). A decisão é do ticker interno (250 ms), nunca do cliente.
+
 
 ## 8. Estáticos e cache
 
