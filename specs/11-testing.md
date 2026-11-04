@@ -34,7 +34,7 @@ Sem banco, sem serviço, sem variável de ambiente: cada teste cria seu `t.TempD
 
 | Pacote | Meta | Por quê |
 |---|---|---|
-| `internal/quiz` | **100%** | é o contrato do arquivo do usuário |
+| `internal/quiz` | **100%** — *exceção documentada:* a única linha não coberta é a propagação de erro de `render` dentro de `Write` (encode em `bytes.Buffer` de uma struct plana não falha); o ramo de erro está coberto por `TestRender_FailsWithBrokenWriter` | é o contrato do arquivo do usuário |
 | `internal/session` (scoring + ranking) | **100%** | erro aqui é injustiça visível na sala |
 | `internal/result` | **95%** | o `.md` é o entregável durável |
 | `internal/config` (varredura de porta) | **90%** | caminho de boot |

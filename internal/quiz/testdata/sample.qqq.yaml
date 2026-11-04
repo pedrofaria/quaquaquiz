@@ -1,0 +1,18 @@
+# Reference fixture — literal example provided by the product owner (C-10, 2026-11-03).
+# Used by parse/validation tests. DO NOT EDIT without updating specs/18-quiz-yaml-format.md.
+name: Nome do quiz
+config:
+  randomizeQuestions: true
+  randomizeChoices: true
+  showLeaderboard: true
+  allowLateJoin: false
+  speedScoring: true
+  questionTime: 30s
+questions:
+  - prompt: Qual é a capital da França?
+    correct: 0
+    choices:
+      - Paris
+      - Londres
+      - Berlim
+      - Madrid

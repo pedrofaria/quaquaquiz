@@ -8,8 +8,8 @@
 
 | Campo | Valor |
 |---|---|
-| Milestone atual | **M1 — parser do `.qqq.yaml`** (M0 fechada) |
-| Fechadas | **M0** |
+| Milestone atual | **M2 — descoberta, id e lista no painel** (M0 e M1 fechadas) |
+| Fechadas | **M0, M1** |
 | `make verify` | **verde** (lint+typecheck+test+build) |
 | Última tag | `checkpoint-spec-v0` |
 
@@ -18,7 +18,7 @@
 | M | Título | Status | Aceite |
 |---|---|---|---|
 | M0 | Esqueleto que builda e roda | ✅ fechada | `make build` → 1 binário; `/healthz` ok; testes de porta |
-| M1 | Parser e validação do `.qqq.yaml` | ⬜ | `go test ./internal/quiz` (`T-QV-1…8`) |
+| M1 | Parser e validação do `.qqq.yaml` | ✅ fechada | `go test ./internal/quiz` (`T-QV-1…8`) — 99,2% de cobertura |
 | M2 | Descoberta, id e lista no painel | ⬜ | `T-ADM-1…5` |
 | M3 | Administração do quiz | ⬜ | `T-ADM-6…10` + ciclo enable/start/stop |
 | M4 | Lobby ao vivo | ⬜ | `T-PLY-1…7`, `T-WS-1` |
@@ -27,7 +27,20 @@
 | M7 | Polimento (mobile, a11y, erros) | ⬜ | `make test-e2e` + Lighthouse ≥ 90 |
 | M8 | Concorrência, carga, entrega | ⬜ | `go test -race`, 100 WS, tag `v0.1.0` |
 
-## Checklist fino — M0
+## Checklist fino — M1 (fechado)
+
+- [x] `internal/quiz`: tipos `Quiz`, `Config`, `Question`, `ValidationError`
+- [x] parse com `gopkg.in/yaml.v3` e defaults de `config` (V-06)
+- [x] validações V-01…V-13 com caminho de campo (`questions[2].correct`)
+- [x] campo desconhecido ⇒ **warning**, quiz carrega (V-07)
+- [x] `questionTime` inválido ⇒ **erro** (V-12), nunca default silencioso
+- [x] `Write()` estável (ordem canônica), round-trip provado por golden
+- [x] `ParseFile()` com `File` = nome base (aceita `/` e `\`)
+- [x] testes `T-QV-1…8` + bordas (`coverage_test.go`)
+- [x] golden `testdata/golden/sample.written.yaml` revisado
+- [x] cobertura 99,2% (única linha: propagação de erro de `render`, documentada em `11` §3)
+
+## Checklist fino — M0 (fechado)
 
 **Repositório e build**
 - [x] `go.mod` (module `quaquaquiz`, Go 1.22+)
@@ -71,7 +84,8 @@
 | Data | Milestone | Resumo | Commit/tag |
 |---|---|---|---|
 | 2026-11-03 | — | Spec completa da v0 (24 commits) | tag `checkpoint-spec-v0` |
-| 2026-11-04 | M0 | Esqueleto Go+Vue: porta 80→8000..8999 com motivo do fallback, token de boot com link no stdout, `/healthz`, embed da SPA, `make verify` verde, binário 7 MB rodando sozinho em `/tmp` | — |
+| 2026-11-04 | M0 | Esqueleto Go+Vue: porta 80→8000..8999 com motivo do fallback, token de boot com link no stdout, `/healthz`, embed da SPA, `make verify` verde, binário 7 MB rodando sozinho em `/tmp` | `1753b86` |
+| 2026-11-04 | M1 | `internal/quiz` completo: parse + V-01…V-13 + defaults + `Write()` estável + golden; 22 testes, 99,2% de cobertura | — |
 
 ## Desvios e decisões tomadas durante a execução
 

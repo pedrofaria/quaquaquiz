@@ -126,6 +126,16 @@ Ou seja: com poucos quizzes o retry quase nunca dispara; com dezenas, dispara co
 | V-05 | `correct` é inteiro **dentro** de `[0, len(choices)-1]` | `questions[i].correct: fora do intervalo (0..n-1)` |
 | V-06 | `questionTime` parseável como duração e > 0 | `config.questionTime: duração inválida` |
 | V-07 | Um arquivo inválido **não derruba o servidor**: aparece na lista com o erro | D-08/D-09 (`17` §2) |
+| V-08 | `name` com no máximo **120** caracteres | `name: máximo de 120 caracteres` |
+| V-09 | `prompt` com no máximo **300** caracteres | `questions[i].prompt: máximo de 300 caracteres` |
+| V-10 | Alternativa **não vazia** e com no máximo **120** caracteres | `questions[i].choices[j]: alternativa vazia` |
+| V-11 | `questionTime` **> 0** e **múltiplo de 1 s** | `config.questionTime: precisa ser maior que zero (ex.: 30s)` / `use múltiplos de 1s` |
+| V-12 | `questionTime` que **não parseia** é **erro**, nunca default silencioso | `config.questionTime: duração inválida: "30" (use 30s, 1m, 45s…)` |
+| V-13 | Arquivo que não é um objeto YAML (lista, texto solto) ⇒ erro em `arquivo` | `arquivo: YAML inválido: …` |
+
+> **Mensagens em pt-BR de propósito:** elas aparecem no painel e na tela de edição, para quem escreve
+> o YAML (AGENTS.md regra 13: UI em pt-BR, código em inglês).
+> Implementado e coberto em `internal/quiz` (M1) — ver `internal/quiz/quiz.go` e os testes `T-QV-*`.
 
 > Limite superior de alternativas (4? 6?), tamanho máximo de `prompt`, tempo máximo/mínimo aceitável e
 > valores default quando `config`/campos faltam: **não decididos** (→ P-28…P-30).
