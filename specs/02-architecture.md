@@ -105,9 +105,12 @@ e a importação estão especificados em [`17-server-and-admin.md`](17-server-an
 forma:
 
 ```
-GET /admin?token=…              lista de quizzes        (só com token)
-GET /admin/q/{quiz}?token=…     administra um quiz     (só com token)
-GET /q/{quiz}                   entrada do jogador     (pública, celular)
+GET /admin?token=…            lista de quizzes        (só com token)
+GET /admin/q/{id}?token=…     administra um quiz     (só com token; {id} = 1000..9999)
+GET /q/{id}                   entrada do jogador     (pública, celular)
 ```
+
+O `{id}` é o inteiro de 4 dígitos sorteado **em memória** a cada boot (`18` §2.4) — reiniciar
+invalida link/QR já compartilhado (P-41).
 
 O token nasce a cada boot e é impresso no stdout — não há persistência de identidade de admin.

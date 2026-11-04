@@ -63,12 +63,19 @@ questions:
 
 ### 2.4 Identidade interna do quiz (C-11)
 
-| Item | Decisão |
-|---|---|
-| ID do quiz | **inteiro positivo de 4 dígitos**, gerado aleatoriamente |
-| Escopo | **interno** — não é campo do `.qqq.yaml` |
-| Cardinalidade | 4 dígitos positivos ⇒ provável faixa **1000…9999** (9000 valores) `⏳ P-40` (inclui `0xxx`?) |
-| Unicidade | precisa ser única entre os quizzes carregados ⇒ **colisão exige nova tentativa** |
+| Item | Decisão | Origem |
+|---|---|---|
+| ID do quiz | **inteiro positivo de 4 dígitos**, gerado aleatoriamente | C-11 |
+| Faixa | **1000…9999** (9000 valores; `0xxx` **não** existe) | C-13 (P-39) |
+| Escopo | **interno** — não é campo do `.qqq.yaml` | C-11 |
+| Persistência | **nenhuma: só memória** — o id é sorteado a cada boot | C-12 (P-37) |
+| Uso | **é o identificador na URL** (substitui o nome do arquivo): `/q/1234` | C-13 (P-38) |
+| Unicidade | única entre os quizzes carregados ⇒ **colisão exige nova tentativa** | C-11 |
+
+> ⚠️ **Consequência aceita, escrita para não ser surpresa:** como o id é sorteado a cada boot **e** é
+> o que aparece na URL, **links e QR codes compartilhados deixam de funcionar quando o servidor
+> reinicia** — o quiz continua existindo (é arquivo), mas com outro número. Ver **P-41** para a
+> alternativa, caso isso incomode.
 
 **Decorências:**
 
@@ -135,10 +142,11 @@ Ou seja: com poucos quizzes o retry quase nunca dispara; com dezenas, dispara co
 | P-34 | Campos desconhecidos: **erro** (rigoroso) ou **ignorado** (tolerante)? | decide evolução do formato e compatibilidade |
 | P-35 | Versionamento do formato (`version: 1` no topo)? | permite evoluir sem quebrar quizzes antigos |
 | P-36 | Nome do quiz na URL: vem do `name:` ou do nome do arquivo? | `17` D-07 usou o arquivo; `name` pode repetir |
-| P-37 | O ID de 4 dígitos é **persistido** (gravado no YAML / num índice) ou **só em memória** (muda a cada boot)? | muda se link/QR compartilhado sobrevive a reinício |
-| P-38 | O ID **substitui** o nome do arquivo nas URLs (`/q/1234`) ou convive com ele? | define a URL do jogador |
-| P-39 | Faixa exata: `1000–9999` ou `0000–9999` (com zero à esquerda não é "4 dígitos positivos")? | cardinalidade e formato de exibição |
-| P-40 | O ID é exibido na UI (lista de quizzes, admin, compartilhamento)? | UX: é o "código do quiz" que a pessoa digita? |
+| ~~P-37~~ | ~~id persistido ou só memória~~ | **RESOLVIDA (C-12): só memória, novo a cada boot** |
+| ~~P-38~~ | ~~id substitui o nome na URL~~ | **RESOLVIDA (C-13): sim — `/q/1234`** |
+| ~~P-39~~ | ~~faixa do id~~ | **RESOLVIDA (C-13): 1000–9999** |
+| **P-40** | O id aparece **na tela** como "código do quiz" (estilo PIN: número grande para o aluno digitar) ou só **dentro do link/QR**? Dono respondeu "não entendi" — pergunta reformulada em 2026-11-03, **aguardando resposta** | muda a UI da lista/admin e se existe entrada manual por número |
+| **P-41** | Se link/QR morre a cada reboot (P-37+P-38), isso é aceitável ou o id deve ser estável? Opções: (a) aceitar como está; (b) gravar `id:` no `.qqq.yaml`; (c) derivar o id de um hash do nome do arquivo | muda se um QR impresso/projetado continua válido depois de reiniciar |
 
 ## 6. Regra de compatibilidade (proposta, a confirmar em P-34)
 

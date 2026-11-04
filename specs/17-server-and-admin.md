@@ -40,7 +40,9 @@
 | Quantidade | Vários quizzes coexistindo (é uma **lista**, não um arquivo único) |
 | Escrita desses arquivos | O app **importa** e **cria** nesse diretório (ver §4 e §5) |
 | Parse | YAML validado; arquivo inválido não derruba o servidor — vira item com erro na lista |
-| Identidade | cada quiz carregado recebe um **id inteiro positivo de 4 dígitos**, aleatório e único entre os carregados (`18` §2.4) |
+| Identidade | cada quiz carregado recebe um **id inteiro positivo de 4 dígitos** (1000–9999), aleatório e único entre os carregados, **só em memória** (`18` §2.4) |
+| Identificador na URL | **o id** (não o nome do arquivo): `/q/1234` |
+| Consequência | reiniciar o servidor **invalida link/QR** já compartilhado (novo id) — ver `18` P-41 |
 
 **Decorências:**
 
@@ -107,14 +109,14 @@ sem confirmar.
 | Método | Rota | Tela/ação | Auth |
 |---|---|---|---|
 | GET | `/admin?token=…` | lista de quizzes (§3) | token |
-| GET | `/admin/q/{quiz}?token=…` | administração do quiz (§4) | token |
-| POST | `/admin/q/{quiz}/start` · `/stop` | A5 | token |
-| POST | `/admin/q/{quiz}/users/{id}/kick` · `/ban` | A3/A4 | token |
-| GET | `/admin/q/{quiz}/results` | A6 | token |
+| GET | `/admin/q/{id}?token=…` | administração do quiz (§4) — `{id}` = inteiro 1000–9999 | token |
+| POST | `/admin/q/{id}/start` · `/stop` | A5 | token |
+| POST | `/admin/q/{id}/users/{userId}/kick` · `/ban` | A3/A4 | token |
+| GET | `/admin/q/{id}/results` | A6 | token |
 | POST | `/admin/import` | §5 | token |
 | POST | `/admin/quizzes` | §6 | token |
-| PUT | `/admin/q/{quiz}` | A1 (grava o YAML) | token |
-| GET | `/q/{quiz}` | entrada do jogador (link/QR de A2) | pública |
+| PUT | `/admin/q/{id}` | A1 (grava o YAML) | token |
+| GET | `/q/{id}` | entrada do jogador (link/QR de A2) — `{id}` inteiro | pública |
 
 > Proposta de forma, não decisão. O que **é** decisão: o painel inteiro atrás do token; a área do
 > jogador é pública.

@@ -53,6 +53,9 @@ na tabela do doc, não preenchida por dedução.
 | C-09 | 2026-11-03 | [escopo] | "Criar um novo quiz." |
 | C-10 | 2026-11-03 | [dados][escopo] | Exemplo de `.qqq.yaml` (name, config{randomizeQuestions, randomizeChoices, showLeaderboard, allowLateJoin, speedScoring, questionTime}, questions[{prompt, correct, choices}]) + "Obviamente ainda não sei todas as possiveis configurações. falaremos disso depois." |
 | C-11 | 2026-11-03 | [dados] | "internamente, todo arquivo de quiz ganha um id aleatorio de 4 numeros inteiros positivo." |
+| C-12 | 2026-11-03 | [dados] | P-37 → **memória** (o id não é persistido; novo a cada boot). |
+| C-13 | 2026-11-03 | [dados][ux] | P-38 → **sim**, o id substitui o nome do arquivo na URL · P-39 → faixa **1000–9999**. |
+| C-14 | 2026-11-03 | [ux] | P-40 → dono respondeu "não entendi"; pergunta **reformulada e em aberto**. |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).
