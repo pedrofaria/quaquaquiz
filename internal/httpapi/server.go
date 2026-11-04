@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"quaquaquiz/internal/admin"
 )
 
 // HeaderNoStore prevents caching of API responses.
@@ -21,6 +23,10 @@ type Deps struct {
 	Assets fs.FS
 	// Version is reported by /healthz.
 	Version string
+	// Token is the boot token that unlocks the panel (specs/17 §1).
+	Token string
+	// Store holds the scanned quizzes and their state.
+	Store *admin.Store
 	// Now lets tests freeze the clock.
 	Now func() time.Time
 }
@@ -47,6 +53,10 @@ func Server(d Deps) http.Handler {
 		writeProblem(w, http.StatusNotImplemented, "WS_NOT_READY",
 			"Tempo real chega na M4.")
 	})
+
+	if d.Store != nil {
+		d.registerAdmin(mux)
+	}
 
 	spa := spaHandler(d.Assets)
 	mux.Handle("/", spa)

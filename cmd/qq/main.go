@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -46,9 +47,24 @@ func run(args []string) error {
 		return err
 	}
 
+	// Quizzes live next to the binary (specs/17 §2): copying the file is the
+	// whole installation.
+	dir, err := executableDir()
+	if err != nil {
+		return err
+	}
+	store := admin.NewStore(dir)
+	if err := store.Scan(); err != nil {
+		// A missing directory or an unreadable file must not stop the server:
+		// the panel shows the problem instead.
+		log.Printf("quaquaquiz: varredura inicial: %v", err)
+	}
+
 	handler := httpapi.Server(httpapi.Deps{
 		Assets:  web.FS(),
 		Version: version,
+		Token:   token,
+		Store:   store,
 	})
 
 	srv := &http.Server{
@@ -56,7 +72,7 @@ func run(args []string) error {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	printBanner(chosen, token)
+	printBanner(chosen, token, store)
 
 	// Graceful shutdown: the product loses state on restart by design (memory
 	// only), but it must not drop in-flight requests.
@@ -81,16 +97,42 @@ func run(args []string) error {
 	}
 }
 
-func printBanner(chosen config.Chosen, token string) {
+// executableDir is the folder the binary lives in; quizzes and results are read
+// from and written to it.
+func executableDir() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("descobrir o diretório do executável: %w", err)
+	}
+	if resolved, rerr := filepath.EvalSymlinks(exe); rerr == nil {
+		exe = resolved
+	}
+	return filepath.Dir(exe), nil
+}
+
+func printBanner(chosen config.Chosen, token string, store *admin.Store) {
 	host := config.HostForLink()
 	base := fmt.Sprintf("http://%s:%d", host, chosen.Port)
 
 	fmt.Println("quaquaquiz " + version)
 	fmt.Println(chosen.PortNote())
+	fmt.Printf("quizzes em %s: %d\n", store.Dir(), len(store.List()))
 	fmt.Println()
 	fmt.Printf("  Painel:  %s/admin?token=%s\n", base, token)
 	fmt.Printf("  Jogador: %s\n", base)
 	fmt.Printf("  Local:   http://127.0.0.1:%d/healthz\n", chosen.Port)
+
+	if entries := store.List(); len(entries) > 0 {
+		fmt.Println("  Quizzes:")
+		for _, e := range entries {
+			label := e.Name()
+			if !e.Valid() {
+				label += " (com erro)"
+			}
+			fmt.Printf("    %d  %s\n", e.ID, label)
+		}
+		fmt.Println()
+	}
 
 	if ips := config.LANIPs(); len(ips) > 1 {
 		fmt.Println()

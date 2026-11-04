@@ -1,11 +1,15 @@
 import { createRouter, createWebHistory } from "vue-router";
 import Home from "./pages/Home.vue";
+import AdminList from "./pages/AdminList.vue";
+import AdminQuiz from "./pages/AdminQuiz.vue";
 
+// Routes follow specs/05 §1: the SPA is served for /, /q/{id} and /admin.
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", name: "home", component: Home },
-    // Real screens arrive in later milestones (specs/13).
+    { path: "/admin", name: "admin", component: AdminList },
+    { path: "/admin/q/:id(\\d+)", name: "admin-quiz", component: AdminQuiz },
     { path: "/:pathMatch(.*)*", name: "fallback", component: Home },
   ],
 });
