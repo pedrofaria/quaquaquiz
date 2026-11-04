@@ -110,7 +110,7 @@ Tudo abaixo é por quiz. Origem: C-07.
 |---|---|---|---|
 | A1 | **Editar o quiz** | alterar perguntas/alternativas/gabarito; grava de volta no `<nome>.qqq.yaml` | ⏳ P-21: editar enquanto roda? (proposta: só com o quiz parado) · ⏳ P-22: backup do arquivo antes de gravar? |
 | A2 | **Compartilhar quiz** | link de entrada + **QR code** + o **código do quiz em destaque na tela** (o id de 4 dígitos, para a turma digitar) — C-15 | ⏳ P-23: o link vale antes de iniciar? (proposta: aponta para a sala e mostra "aguardando início") |
-| A3 | **Lista de usuários conectados** | ver quem está na sala agora | ⏳ P-24: identificação = apelido? apelido é único por quiz? |
+| A3 | **Lista de usuários conectados** | nomes por **ordem de chegada** (mesma lista que o lobby do jogador mostra, `20` §3) | ⏳ P-56: nome duplicado permitido? |
 | A4 | **Remover / banir usuário** | remover da partida; banir impede novo acesso | ⏳ P-14: ban é por quiz ou global? sobrevive a reinício do servidor? (memória ⇒ provavelmente não) |
 | A5 | **Iniciar / parar o quiz** | `habilitar` → recebe jogadores; `iniciar` → começa (com ≥1 jogador); `finalizar` → grava o resultado e desabilita. Máquina de estados completa em [`19-quiz-lifecycle.md`](19-quiz-lifecycle.md) | ⏳ P-51/P-54 |
 | A6 | **Visualizador de resultados** | **prévia do placar ao vivo** durante o quiz + placar final; no fim a partida grava `results/<nome>.qqq.YYYYMMDD-HHIISS.md` (`19` §3) | ⏳ P-20b: mostra também resultados de execuções anteriores (lendo MD)? |

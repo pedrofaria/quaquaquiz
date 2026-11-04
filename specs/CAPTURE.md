@@ -71,6 +71,7 @@ na tabela do doc, não preenchida por dedução.
 | C-27 | 2026-11-03 | [escopo] | P-53 → vários quizzes podem rodar **ao mesmo tempo** ("acho difícil de acontecer, mas pode sim"). |
 | C-28 | 2026-11-03 | [escopo] | P-54 → finalização **automática e manual**, as duas possíveis. |
 | C-29 | 2026-11-03 | [dados] | P-55 → a marca de parcial vai **no nome do arquivo** (`…-PARCIAL.md`). |
+| C-30 | 2026-11-03 | [escopo][ux] | Fluxo do jogador: raiz (digita id) **ou** link/QR → tela de inicialização (nome de **até 64 chars**) → **[Entrar]** → sessão criada e **guardada em cookie** (reload não perde) → conecta por **WebSocket** → lobby (nomes por **ordem de chegada**) → admin inicia → pergunta + opções → escolhe e **[Enviar]** → fim do tempo **ou** todos responderam → **placar parcial: top 5, "…", sua posição** → repete → fim: **placar geral com todos os usuários ativos**. Detalhado em [`20-player-flow.md`](20-player-flow.md). |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).

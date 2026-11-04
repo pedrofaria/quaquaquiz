@@ -72,9 +72,9 @@ usuários, migrações e relatórios históricos *não têm onde existir* neste 
 | P-03 | Formato do YAML | **PARCIAL (C-10): schema v0 em [`18-quiz-yaml-format.md`](18-quiz-yaml-format.md)**; o dono disse que ainda faltam configurações |
 | P-04 | **Conteúdo** do `.md` de resultado (caminho e nome já decididos: `results/<nome>.qqq.YYYYMMDD-HHIISS.md`, ver `19` §3) | R5 |
 | ~~P-05~~ | ~~uma partida por vez ou várias~~ | **RESOLVIDA (C-27): várias partidas podem coexistir** — estado é por quiz (`19` L-7) |
-| P-06 | Precisa de tempo real (placar ao vivo) ou é resposta individual sem placar? | decide WS/SSE/polling ou nada |
+| ~~P-06~~ | ~~tempo real~~ | **RESOLVIDA (C-22/C-30): sim, WebSocket** — lobby, pergunta, placar parcial e final são ao vivo |
 | ~~P-07~~ | ~~Um YAML por vez ou lista de quizzes~~ | **RESOLVIDA (C-06): lista de quizzes** (N arquivos no diretório) |
-| P-08 | Onde o MD é gravado (cwd? ao lado do YAML? flag?) | R5 + permissões |
+| ~~P-08~~ | ~~onde o MD é gravado~~ | **RESOLVIDA (C-22): `results/` ao lado do binário** (`19` §3) |
 | ~~P-09~~ | ~~Alguém precisa de login/host~~ | **RESOLVIDA (C-05): sem contas. Admin = token randômico por boot, na querystring do link impresso no terminal. Jogador = anônimo** |
 | P-10 | Imagens nas perguntas? (afeta "simples de editar" e o embed) | ⏳ |
 | P-11 | O binário deve **gerar** um `quiz.yaml` de exemplo no primeiro run? | R1/R2 |

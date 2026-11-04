@@ -16,6 +16,7 @@ aqui está o conteúdo. Numeração = ordem de leitura sugerida.
 | Servidor, painel de admin (token), descoberta de quiz, edição/importação | [17-server-and-admin](17-server-and-admin.md) |
 | Formato do arquivo `.qqq.yaml` (schema v0) | [18-quiz-yaml-format](18-quiz-yaml-format.md) |
 | Ciclo de vida do quiz (habilitar/iniciar/finalizar) e fluxo do admin | [19-quiz-lifecycle](19-quiz-lifecycle.md) |
+| Fluxo do jogador (entrada, lobby, pergunta, placar) | [20-player-flow](20-player-flow.md) |
 | O que é o produto, para quem, o que é sucesso | [00-vision-and-goals](00-vision-and-goals.md) |
 | O que entra no MVP e o que está fora | [01-mvp-scope](01-mvp-scope.md) |
 | Stack, processos, pastas, deploy | [02-architecture](02-architecture.md) |
