@@ -85,6 +85,8 @@ questions:
 | D-11 | O ID **não** pode depender do nome do arquivo: renomear o `.qqq.yaml` não deve (em princípio) mudar a identidade ⏳ P-37 |
 | D-12 | O sorteio deve usar `crypto/rand` (mesmo critério do token do admin), não `math/rand` sem seed |
 | D-13 | Se o ID for usado em URL, ele precisa ser validado como inteiro na entrada do handler (nada de `strconv.Atoi` sem checagem de erro) |
+| D-14 | Como o ID é **exibido na tela** (C-15), o jogador precisa poder **digitá-lo** para entrar ⇒ existe uma tela/fluxo de digitação de código, e o servidor resolve `código → quiz` |
+| D-15 | Código digitado inexistente ⇒ resposta genérica ("código não encontrado"), **sem** listar códigos válidos nem sugerir próximos — o espaço é pequeno (9000) e enumerável |
 
 **Probabilidade de colisão (só para dimensionar o retry, não é bug):**
 
@@ -145,7 +147,7 @@ Ou seja: com poucos quizzes o retry quase nunca dispara; com dezenas, dispara co
 | ~~P-37~~ | ~~id persistido ou só memória~~ | **RESOLVIDA (C-12): só memória, novo a cada boot** |
 | ~~P-38~~ | ~~id substitui o nome na URL~~ | **RESOLVIDA (C-13): sim — `/q/1234`** |
 | ~~P-39~~ | ~~faixa do id~~ | **RESOLVIDA (C-13): 1000–9999** |
-| **P-40** | O id aparece **na tela** como "código do quiz" (estilo PIN: número grande para o aluno digitar) ou só **dentro do link/QR**? Dono respondeu "não entendi" — pergunta reformulada em 2026-11-03, **aguardando resposta** | muda a UI da lista/admin e se existe entrada manual por número |
+| ~~P-40~~ | ~~id aparece na tela~~ | **RESOLVIDA (C-15): sim — o id é exibido na tela como código do quiz, além de estar no link/QR** |
 | **P-41** | Se link/QR morre a cada reboot (P-37+P-38), isso é aceitável ou o id deve ser estável? Opções: (a) aceitar como está; (b) gravar `id:` no `.qqq.yaml`; (c) derivar o id de um hash do nome do arquivo | muda se um QR impresso/projetado continua válido depois de reiniciar |
 
 ## 6. Regra de compatibilidade (proposta, a confirmar em P-34)

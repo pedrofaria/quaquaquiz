@@ -75,7 +75,7 @@ Tudo abaixo é por quiz. Origem: C-07.
 | # | Funcionalidade | Comportamento esperado | Pendência |
 |---|---|---|---|
 | A1 | **Editar o quiz** | alterar perguntas/alternativas/gabarito; grava de volta no `<nome>.qqq.yaml` | ⏳ P-21: editar enquanto roda? (proposta: só com o quiz parado) · ⏳ P-22: backup do arquivo antes de gravar? |
-| A2 | **Compartilhar quiz** | link de entrada + **QR code** (para o celular do jogador escanear) | ⏳ P-23: o link vale antes de iniciar? (proposta: aponta para a sala e mostra "aguardando início") |
+| A2 | **Compartilhar quiz** | link de entrada + **QR code** + o **código do quiz em destaque na tela** (o id de 4 dígitos, para a turma digitar) — C-15 | ⏳ P-23: o link vale antes de iniciar? (proposta: aponta para a sala e mostra "aguardando início") |
 | A3 | **Lista de usuários conectados** | ver quem está na sala agora | ⏳ P-24: identificação = apelido? apelido é único por quiz? |
 | A4 | **Remover / banir usuário** | remover da partida; banir impede novo acesso | ⏳ P-14: ban é por quiz ou global? sobrevive a reinício do servidor? (memória ⇒ provavelmente não) |
 | A5 | **Iniciar / parar o quiz** | controla a partida | ⏳ P-25: "parar" encerra e grava o MD, ou pausa? |
@@ -117,6 +117,7 @@ sem confirmar.
 | POST | `/admin/quizzes` | §6 | token |
 | PUT | `/admin/q/{id}` | A1 (grava o YAML) | token |
 | GET | `/q/{id}` | entrada do jogador (link/QR de A2) — `{id}` inteiro | pública |
+| GET | `/` | **tela de entrada por código**: campo numérico de 4 dígitos → resolve e vai para `/q/{id}` (C-15) | pública |
 
 > Proposta de forma, não decisão. O que **é** decisão: o painel inteiro atrás do token; a área do
 > jogador é pública.
@@ -137,3 +138,5 @@ sem confirmar.
 | P-24 | identificação/unicidade do jogador | lista de conectados |
 | P-25 | "parar" = encerrar (grava MD) ou pausar | semântica do resultado |
 | P-26 | quiz novo nasce vazio ou de template | UX de criação |
+| P-42 | A entrada por código é a **raiz** (`/`) ou uma tela separada? Erro de código inexistente: mensagem inline ou tela dedicada? | UX do jogador (celular) |
+| P-43 | Onde o código aparece na tela: só no painel de admin/compartilhamento, ou também numa tela "projetor" com fonte grande para o telão? | ⏳ o dono disse "aparece na tela"; falta dizer **qual** tela |

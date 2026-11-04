@@ -56,6 +56,7 @@ na tabela do doc, não preenchida por dedução.
 | C-12 | 2026-11-03 | [dados] | P-37 → **memória** (o id não é persistido; novo a cada boot). |
 | C-13 | 2026-11-03 | [dados][ux] | P-38 → **sim**, o id substitui o nome do arquivo na URL · P-39 → faixa **1000–9999**. |
 | C-14 | 2026-11-03 | [ux] | P-40 → dono respondeu "não entendi"; pergunta **reformulada e em aberto**. |
+| C-15 | 2026-11-03 | [ux] | P-40 → "aparece na tela": o id/código do quiz é exibido na tela (além de estar no link/QR). |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).
