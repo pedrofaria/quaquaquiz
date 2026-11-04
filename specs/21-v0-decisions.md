@@ -24,7 +24,7 @@
 
 | # | Pendência | Proposta para a v0 | Por quê |
 |---|---|---|---|
-| V-01 | P-13 forma do frontend | **Nuxt 4 em modo SPA** (`ssr: false` + `nuxi generate`) | Nuxt UI é módulo do Nuxt; SPA é o que casa com binário único |
+| ~~V-01~~ | ~~P-13 forma do frontend~~ | **RESOLVIDA (C-44): Vue 3 + Vite, Nuxt UI pelo plugin `@nuxt/ui/vite` — SEM Nuxt** (caminho mais simples; `02` §4) | verificado na doc oficial em 2026-11-03 |
 | V-02 | P-17 importar | **upload de arquivo** `.qqq.yaml` no painel, validado antes de gravar | é o caminho mais óbvio para "arquivo", e não exige mexer no servidor de arquivos |
 | V-03 | P-14 ban | **por quiz**, só em memória; `remover` = desconecta; `banir` = desconecta **+** bloqueia reentrada naquele quiz até reiniciar | coerente com estado em RAM (R3) |
 | V-04 | P-15 token | token **obrigatório na URL** na 1ª entrada; o front guarda em `sessionStorage` e envia em header nas chamadas seguintes | navegação interna sem repetir token, sem criar login |

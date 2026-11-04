@@ -12,7 +12,7 @@
 | Camada | Decisão | Origem |
 |---|---|---|
 | Servidor | **Go (GoLang)** | C-04 |
-| Frontend | **Vue.js**, componentes com **Nuxt UI** | C-04 |
+| Frontend | **Vue.js 3 + Vite + Tailwind CSS 4**, componentes com **Nuxt UI** (plugin Vite, **sem Nuxt**) | C-04, C-44 |
 | Quiz | arquivo **YAML** editado à mão | C-02 (R4) |
 | Resultado | arquivo **MD**, apenas registro | C-02 (R5) |
 | Estado de execução | **memória do processo**, sem banco | C-02 (R3) |
@@ -50,18 +50,47 @@ Nada mais existe: sem banco, sem cache externo, sem fila, sem container obrigat�
 | Cross-compile | `GOOS`/`GOARCH` geram linux/darwin/windows; não é preciso CI matricial para publicar |
 | Assets sempre em sincronia | o binário é imutável: não há "front foi atualizado e o binário não" |
 | Sem `dist/` órfão | o embed impede o clássico erro de servir assets velhos de um diretório |
+| Ordem do build do frontend | `vite build` **antes** de `vue-tsc` (F-01: as declarações automáticas só existem depois do build) |
 
-## 4. Implicações da escolha Vue + Nuxt UI (atenção, não é bloqueio)
+## 4. Vue puro + Nuxt UI (decidido: **sem Nuxt**)
 
-**Nuxt UI é um módulo do Nuxt** — não é uma biblioteca "plug-and-play" em qualquer projeto Vue.
-Usar Nuxt UI implica adotar o **Nuxt** como meta-framework do frontend. Para um binário único isso
-funciona bem, desde que o app seja construído como **SPA estática** (renderização no cliente), porque
-não existe servidor Node em runtime para SSR.
+O **Nuxt UI v4** funciona em projeto Vue comum via plugin do Vite — Nuxt é **opcional**
+(fonte: [guia oficial de instalação em Vue](https://ui.nuxt.com/docs/getting-started/installation/vue),
+consultado em 2026-11-03). É o caminho mais simples para este projeto: **um `vite.config.ts`, sem
+`nuxt.config.ts`, sem SSR, sem `nuxi generate`**.
 
-> ⏳ **P-13** — confirmar a forma: **Nuxt (SPA, `ssr:false`, `nuxt generate`)** ou **Vue + Nuxt UI no
-> modo suportado** (se/quando houver). A primeira é a que casa com binário único hoje.
-> Consequência de decidir por Nuxt: o projeto passa a ter `nuxt.config.ts`, `package.json` e lockfile
-> versionados, e o build do frontend se torna um passo explícito antes do `go build`.
+Configuração canônica (as três peças mínimas):
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import ui from '@nuxt/ui/vite'
+export default defineConfig({ plugins: [vue(), ui()] })
+```
+```ts
+// src/main.ts
+import './styles/main.css'
+import { createApp } from 'vue'
+import ui from '@nuxt/ui/vue-plugin'
+createApp(App).use(router).use(ui).mount('#app')
+```
+```css
+/* src/styles/main.css */
+@import "tailwindcss";
+@import "@nuxt/ui";
+```
+
+**Três armadilhas conhecidas (viram requisito de build, não de gosto):**
+
+| # | Armadilha | Requisito |
+|---|---|---|
+| F-01 | `unplugin-auto-import`/`unplugin-vue-components` geram `auto-imports.d.ts` e `components.d.ts` **só quando o Vite roda** | `.gitignore` nesses dois arquivos + incluí-los no `tsconfig` + **type-check depois do build** (senão `Cannot find name 'useToast'` em checkout limpo) |
+| F-02 | `UApp` é obrigatório para Toast/Tooltip/overlays | envolver a raiz: `<UApp><RouterView /></UApp>` |
+| F-03 | overlays/stacking quebram sem contexto de isolamento | `<div id="app" class="isolate">` no `index.html` |
+
+Roteamento: **`vue-router`** com history do navegador. Como o binário serve a SPA, o servidor Go
+precisa de fallback para `index.html` em rotas de navegação (nunca em `/api`, `/ws`, `/assets`).
 
 ## 5. Regras de dependência (valem a partir de agora)
 

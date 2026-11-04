@@ -85,6 +85,7 @@ na tabela do doc, não preenchida por dedução.
 | C-41 | 2026-11-03 | [ux] | **Revê C-40:** P-59 → opção **(1)**: aparece **todo mundo que entrou no quiz**, inclusive quem desconectou no meio ou foi banido ("a opção 1 é mais simples mesmo"). |
 | C-42 | 2026-11-03 | [processo] | Layout do `.md` de resultado **proposto** (`19` §3.1). Pergunta do dono: "já temos insumo para uma v0?" → resposta: sim, com 22 defaults aprovaveis em [`21-v0-decisions.md`](21-v0-decisions.md). |
 | C-43 | 2026-11-03 | [processo] | Nome do contrato é **`AGENTS.md`** (plural); `AGENT.md` era arquivo errado. |
+| C-44 | 2026-11-03 | [stack] | Vue/Nuxt UI: **"não precisa necessariamente usar o Nuxt 4... pode ser um vue.js puro usando apenas os componentes do NuxtUI... veja o que for mais simples"** → decidido **Vue 3 + Vite + Nuxt UI (plugin Vite), sem Nuxt**. |
 
 > C-05…C-09 estão detalhados (com decorrências e pendências) em
 > [`17-server-and-admin.md`](17-server-and-admin.md).

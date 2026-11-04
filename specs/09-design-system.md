@@ -94,8 +94,10 @@ Números tabulares (`font-variant-numeric: tabular-nums`) em placar e timer.
 
 ## 5. Componentes (inventário mínimo do MVP)
 
-Base: shadcn/ui (Radix) copiados para `components/ui/` e reestilizados com os tokens acima.
-**Não** instalar biblioteca de componentes pronta além disso.
+Base: **Nuxt UI v4** (componentes `U*`, sobre Reka UI + Tailwind CSS 4) usados direto, com o tema
+mapeado pelos tokens acima via `ui.colors` no `vite.config.ts` (`02` §4).
+**Não** instalar biblioteca de componentes pronta além disso **e não usar shadcn/ui** (é outro
+ecossistema; misturar duplica dependências).
 
 | Componente | Variantes | Regras |
 |---|---|---|

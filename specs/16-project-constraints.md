@@ -79,5 +79,5 @@ usuários, migrações e relatórios históricos *não têm onde existir* neste 
 | P-10 | Imagens nas perguntas? (afeta "simples de editar" e o embed) | ⏳ |
 | P-11 | O binário deve **gerar** um `quiz.yaml` de exemplo no primeiro run? | R1/R2 |
 | P-12 | Interface para criar/editar o quiz | **PARCIAL (C-07/C-09): existe UI de edição e de criação** (que grava o `.qqq.yaml`). O YAML continua editável à mão |
-| P-13 | Forma do frontend: Nuxt em modo SPA (`ssr:false`) ou Vue puro? | **Nuxt UI é módulo do Nuxt** — ver `02-architecture.md` §4 |
+| ~~P-13~~ | ~~forma do frontend~~ | **RESOLVIDA (C-44): Vue 3 + Vite com Nuxt UI via plugin do Vite — sem Nuxt** (`02` §4) |
 | P-14…P-26 | Ban, token em cookie, importação, re-scan, edição com partida rodando, QR, unicidade de apelido, semântica de "parar", template de quiz novo | tabela completa em [`17-server-and-admin.md`](17-server-and-admin.md) §8 |
