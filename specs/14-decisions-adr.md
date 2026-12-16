@@ -203,3 +203,15 @@ podiam responder duas vezes.
 um novo, fecha o anterior com código 4409. O painel precisa de `?token=...&quiz=<id>`; o jogador é
 identificado só pelo cookie.
 **Consequências:** abrir o painel em outra aba derruba a primeira — esperado e explícito (`4409`).
+
+## ADR-0105 — `leaderboardTime`: avanço automático depois do parcial
+
+**Status:** Aceito
+**Contexto:** a spec diz que o apresentador conduz o ritmo (`03`, `19` L-3, `01` R-LIVE-04) e o avanço é manual via `next` (ADR-0102). O dono pediu uma forma de o parcial com placar ser mostrado por um tempo e a próxima pergunta abrir sozinha. O único registro de avanço automático estava em `08-ux-flows` (“8 s ou [Próxima]”), que está aposentado.
+**Decisão:**
+- Nova chave `config.leaderboardTime` (duração, mesma sintaxe de `questionTime`, `18` §2.2/V-14). Padrão `0s` = manual, igual ao comportamento atual.
+- Vale só com `showLeaderboard: true`; sem placar não há parcial para cronometrar.
+- O **servidor** conta o tempo (é a autoridade, `AGENTS` §3.5) e abre a próxima pergunta quando o tempo acaba. Se o apresentador clicar “Próxima” antes, o cronômetro é cancelado.
+- Depois da última pergunta, o avanço automático finaliza a partida e grava o `.md` exatamente como o caminho manual (L-5/L-9, D-42).
+**Alternativas:** avanço automático também para a revelação (rejeitado pelo dono: só o parcial); padrão automático com 8 s (rejeitado: muda quizzes existentes).
+**Consequências:** o `.md` e o estado do quiz precisam ser gravados também quando o avanço é automático, por isso o gatilho de finalização vive em `httpapi`, não só em `session`.

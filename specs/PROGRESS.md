@@ -117,6 +117,7 @@
 | 2026-11-04 | `ADR-0102` | `POST /api/admin/quizzes/{id}/next` — o apresentador avança depois do reveal |
 | 2026-11-04 | `ADR-0103` | `reveal` expressa `correct` e `counts` na **ordem exibida** ao jogador |
 | 2026-11-04 | `ADR-0104` | Um socket por identidade (4409 substitui o anterior) e `?quiz=` obrigatório para o admin |
+| 2026-12-16 | `ADR-0105` | `config.leaderboardTime`: avanço automático depois do parcial (padrão `0s` = manual; só com `showLeaderboard`) |
 
 ## Bloqueios conhecidos
 

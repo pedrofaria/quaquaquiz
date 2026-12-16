@@ -533,3 +533,50 @@ func TestWS_RejectsForeignOrigin(t *testing.T) {
 		t.Fatalf("expected 403 for foreign Origin, got res=%v err=%v", res, err)
 	}
 }
+
+// TestAutoNext_WritesReportAtEnd covers ADR-0105 with the real clock: with
+// leaderboardTime set, the presenter never clicks "next". The server opens the
+// last question by itself and must still write the .md and leave the quiz
+// `loaded`, exactly like the manual path (L-5/D-42).
+func TestAutoNext_WritesReportAtEnd(t *testing.T) {
+	g := newGameEnv(t, func(c *string) {
+		*c = strings.Replace(*c, "  questionTime: 20s\n", "  questionTime: 20s\n  leaderboardTime: 1s\n", 1)
+	})
+	defer g.close()
+	if rec := g.adminPOST(t, "/api/admin/quizzes/"+itoa(g.quizID)+"/enable"); rec.Code != http.StatusOK {
+		t.Fatalf("enable: %d %s", rec.Code, rec.Body.String())
+	}
+	p := g.join(t, "Ana")
+	conn, cancel := g.dial(t, p)
+	defer cancel()
+	defer conn.CloseNow()
+	ctx := context.Background()
+	waitFor(t, ctx, conn, "hello_ok")
+	if rec := g.adminPOST(t, "/api/admin/quizzes/"+itoa(g.quizID)+"/start"); rec.Code != http.StatusOK {
+		t.Fatalf("start: %d %s", rec.Code, rec.Body.String())
+	}
+
+	for i := 0; i < 2; i++ {
+		waitFor(t, ctx, conn, "question") // opened by start (i=0) or by the timer (i=1)
+		frame, _ := json.Marshal(map[string]any{"type": "answer", "data": map[string]any{"choice": i}})
+		if err := conn.Write(ctx, websocket.MessageText, frame); err != nil {
+			t.Fatalf("answer %d: %v", i, err)
+		}
+		waitFor(t, ctx, conn, "reveal")
+	}
+	waitFor(t, ctx, conn, "finished")
+
+	reports, _ := filepath.Glob(filepath.Join(g.dir, "results", "*.md"))
+	if len(reports) != 1 {
+		t.Fatalf("esperava 1 relatório gravado pelo avanço automático, veio %v", reports)
+	}
+	if strings.Contains(reports[0], "-PARCIAL") {
+		t.Fatalf("partida completa não pode gravar parcial: %s", reports[0])
+	}
+	detail, _ := http.NewRequest(http.MethodGet, g.server.URL+"/api/admin/quizzes/"+itoa(g.quizID)+"?token="+g.token, nil)
+	drec := httptest.NewRecorder()
+	g.handler.ServeHTTP(drec, detail)
+	if !strings.Contains(drec.Body.String(), `"state":"loaded"`) {
+		t.Fatalf("depois do fim automático o quiz deveria voltar a loaded: %s", drec.Body.String())
+	}
+}

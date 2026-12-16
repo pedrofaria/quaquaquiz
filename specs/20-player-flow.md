@@ -40,7 +40,7 @@ que dormiu) **não pode perder o jogador** — nome, sessão e estado são resta
 7. quando o tempo acaba OU todos responderam:
    └─ PARCIAL: total de pessoas por opção, com a opção CORRETA em destaque
       + placar parcial top 5 · "…" · sua posição (só se showLeaderboard)
-8. repete 6–7 até acabarem as perguntas
+8. repete 6–7 até acabarem as perguntas (com `leaderboardTime` > 0, a próxima pergunta abre sozinha quando o parcial termina; ADR-0105)
 9. FIM: placar geral com TODOS os usuários ativos e suas pontuações
 ```
 

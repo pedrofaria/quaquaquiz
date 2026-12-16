@@ -166,6 +166,14 @@ type Room struct {
 	endsAt    time.Time
 	finished  bool
 
+	// autoNextAt is when the next question opens by itself after the partial
+	// leaderboard (ADR-0105). Only meaningful while autoNextSet is true.
+	autoNextSet bool
+	autoNextAt  time.Time
+	// onAutoFinish runs (outside the lock) when the match finishes because of
+	// the automatic advance, so the caller can write the report (L-5/D-42).
+	onAutoFinish func()
+
 	participants []*Participant
 	byID         map[string]*Participant
 	bannedNames  map[string]bool
@@ -205,6 +213,9 @@ func NewRoom(id int, file, name string, cfg quiz.Config, questions []quiz.Questi
 	}
 	return r
 }
+
+// OnAutoFinish registers the hook run when an automatic advance finishes the match.
+func (r *Room) OnAutoFinish(fn func()) { r.mu.Lock(); r.onAutoFinish = fn; r.mu.Unlock() }
 
 // SetClock overrides the clock (tests).
 func (r *Room) SetClock(fn func() time.Time) { r.mu.Lock(); r.now = fn; r.mu.Unlock() }
@@ -426,16 +437,38 @@ func (r *Room) Answer(pid string, choice int, at time.Time) (AnswerResult, error
 // Tick closes the question when the time is over.
 func (r *Room) Tick(at time.Time) []Event {
 	r.mu.Lock()
-	if r.status != StatusRunning || !r.open {
+	if r.status != StatusRunning {
 		r.mu.Unlock()
 		return nil
 	}
-	if at.Before(r.endsAt) {
+	var events []Event
+	switch {
+	case r.open:
+		if at.Before(r.endsAt) {
+			r.mu.Unlock()
+			return nil
+		}
+		events = r.closeQuestionLocked("tempo esgotado")
+	case r.autoNextSet:
+		if at.Before(r.autoNextAt) {
+			r.mu.Unlock()
+			return nil
+		}
+		// The partial leaderboard has been shown for leaderboardTime: go on.
+		events = r.openNextLocked()
+	default:
 		r.mu.Unlock()
 		return nil
 	}
-	events := r.closeQuestionLocked("tempo esgotado")
+	finishedNow := r.status == StatusFinished
+	onFinish := r.onAutoFinish
 	r.mu.Unlock()
+
+	// The report must exist before anyone hears "finished": clients and the
+	// panel may read the result file as soon as the event arrives.
+	if finishedNow && onFinish != nil {
+		onFinish()
+	}
 	r.dispatch(events)
 	return events
 }
@@ -753,6 +786,8 @@ func (r *Room) allAnsweredLocked() bool {
 }
 
 func (r *Room) openNextLocked() []Event {
+	// Opening a question (by hand or by the timer) always cancels a pending advance.
+	r.autoNextSet = false
 	r.index++
 	if r.index >= len(r.order) {
 		r.open = false
@@ -783,6 +818,10 @@ func (r *Room) closeQuestionLocked(reason string) []Event {
 	events := []Event{{Type: "reveal", Data: reveal}}
 	if r.Config.ShowLeaderboard {
 		events = append(events, Event{Type: "leaderboard", Data: LeaderboardData{Top: topN(r.rankingLocked(), 5)}})
+		if r.Config.LeaderboardTime > 0 {
+			r.autoNextSet = true
+			r.autoNextAt = r.now().Add(r.Config.LeaderboardTime)
+		}
 	}
 	return events
 }

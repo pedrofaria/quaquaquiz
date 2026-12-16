@@ -53,6 +53,7 @@ questions:
 | `allowLateJoin` | bool | `false` | permite entrar depois que a partida começou |
 | `speedScoring` | bool | `true` | ativa bônus por velocidade na pontuação (ver [`07-scoring`](07-scoring.md)) |
 | `questionTime` | duração | `30s` | tempo por pergunta; formato de `time.ParseDuration` do Go (`30s`, `1m`, `45s`) |
+| `leaderboardTime` | duração | `8s` | tempo que o **parcial com placar** fica na tela antes de a **próxima pergunta abrir sozinha**. Padrão `0s` = manual (o apresentador clica “Próxima”). Só tem efeito com `showLeaderboard: true`. Mesma sintaxe de `questionTime`; `0s` é válido (ADR-0105) |
 
 ### 2.3 `questions[]`
 
@@ -132,6 +133,7 @@ Ou seja: com poucos quizzes o retry quase nunca dispara; com dezenas, dispara co
 | V-11 | `questionTime` **> 0** e **múltiplo de 1 s** | `config.questionTime: precisa ser maior que zero (ex.: 30s)` / `use múltiplos de 1s` |
 | V-12 | `questionTime` que **não parseia** é **erro**, nunca default silencioso | `config.questionTime: duração inválida: "30" (use 30s, 1m, 45s…)` |
 | V-13 | Arquivo que não é um objeto YAML (lista, texto solto) ⇒ erro em `arquivo` | `arquivo: YAML inválido: …` |
+| V-14 | `leaderboardTime` parseável como duração, **≥ 0** e **múltiplo de 1 s** (`0s` = manual). Valor que não parseia é erro, nunca default silencioso | `config.leaderboardTime: duração inválida: …` / `precisa ser zero ou positivo` / `use múltiplos de 1s` |
 
 > **Mensagens em pt-BR de propósito:** elas aparecem no painel e na tela de edição, para quem escreve
 > o YAML (AGENTS.md regra 13: UI em pt-BR, código em inglês).

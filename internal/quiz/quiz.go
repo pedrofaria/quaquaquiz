@@ -40,6 +40,9 @@ type Config struct {
 	SpeedScoring       bool
 	QuestionTime       time.Duration
 	LockOnFirstTap     bool
+	// LeaderboardTime: how long the partial leaderboard stays before the next
+	// question opens by itself. 0 means manual (ADR-0105).
+	LeaderboardTime time.Duration
 }
 
 // DefaultConfig returns the values used when the file omits them (V-06).
@@ -78,6 +81,8 @@ type Quiz struct {
 	// durationErr keeps the raw questionTime when it does not parse, so
 	// Validate can report the field path instead of silently using a default.
 	durationErr string
+	// leaderboardDurErr is the same idea for config.leaderboardTime (V-14).
+	leaderboardDurErr string
 }
 
 // ValidationError points at one field that must be fixed.
@@ -111,6 +116,7 @@ type rawConfig struct {
 	SpeedScoring       *bool   `yaml:"speedScoring"`
 	QuestionTime       *string `yaml:"questionTime"`
 	LockOnFirstTap     *bool   `yaml:"lockOnFirstTap"`
+	LeaderboardTime    *string `yaml:"leaderboardTime"`
 }
 
 type rawQuestion struct {
@@ -199,6 +205,17 @@ func applyConfig(q *Quiz, src *rawConfig) {
 		}
 		dst.QuestionTime = d
 	}
+
+	if src.LeaderboardTime != nil {
+		raw := strings.TrimSpace(*src.LeaderboardTime)
+		d, err := time.ParseDuration(raw)
+		if err != nil {
+			q.leaderboardDurErr = fmt.Sprintf("duração inválida: %q (use 0s, 8s, 1m…)", raw)
+			dst.LeaderboardTime = 0
+			return
+		}
+		dst.LeaderboardTime = d
+	}
 }
 
 // Validate checks the invariants of specs/18 §4 (V-01…V-06 plus the size bounds).
@@ -227,6 +244,15 @@ func (q *Quiz) Validate() Errors {
 			Path:    "config.questionTime",
 			Message: "use múltiplos de 1s",
 		})
+	}
+
+	switch {
+	case q.leaderboardDurErr != "":
+		errs = append(errs, ValidationError{Path: "config.leaderboardTime", Message: q.leaderboardDurErr})
+	case q.Config.LeaderboardTime < 0:
+		errs = append(errs, ValidationError{Path: "config.leaderboardTime", Message: "precisa ser zero ou positivo"})
+	case q.Config.LeaderboardTime%time.Second != 0:
+		errs = append(errs, ValidationError{Path: "config.leaderboardTime", Message: "use múltiplos de 1s"})
 	}
 
 	if len(q.Questions) == 0 {
@@ -299,6 +325,7 @@ func (q *Quiz) Write() ([]byte, error) {
 		SpeedScoring       bool   `yaml:"speedScoring"`
 		QuestionTime       string `yaml:"questionTime"`
 		LockOnFirstTap     bool   `yaml:"lockOnFirstTap"`
+		LeaderboardTime    string `yaml:"leaderboardTime,omitempty"`
 	}
 	type outQuiz struct {
 		Name      string        `yaml:"name"`
@@ -317,6 +344,9 @@ func (q *Quiz) Write() ([]byte, error) {
 			QuestionTime:       q.Config.QuestionTime.String(),
 			LockOnFirstTap:     q.Config.LockOnFirstTap,
 		},
+	}
+	if q.Config.LeaderboardTime > 0 {
+		out.Config.LeaderboardTime = q.Config.LeaderboardTime.String()
 	}
 	for _, question := range q.Questions {
 		out.Questions = append(out.Questions, outQuestion{
@@ -370,6 +400,7 @@ func unknownFieldWarnings(data []byte) []string {
 					"randomizeQuestions": true, "randomizeChoices": true,
 					"showLeaderboard": true, "allowLateJoin": true,
 					"speedScoring": true, "questionTime": true, "lockOnFirstTap": true,
+					"leaderboardTime": true,
 				}
 				warnings = append(warnings, checkKeys(value, "config.", allowed)...)
 			}

@@ -57,6 +57,7 @@ func quizPayload(entry admin.Entry) map[string]any {
 			"allowLateJoin":      cfg.AllowLateJoin,
 			"speedScoring":       cfg.SpeedScoring,
 			"questionTime":       cfg.QuestionTime.String(),
+			"leaderboardTime":    cfg.LeaderboardTime.String(),
 			"lockOnFirstTap":     cfg.LockOnFirstTap,
 		},
 		"questions": questions,
@@ -316,6 +317,11 @@ func (d Deps) nextQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := room.Next(); err != nil {
+		// The timer may have finished the match a moment ago (ADR-0105).
+		if errors.Is(err, session.ErrNotRunning) {
+			storeError(w, admin.ErrNotRunning)
+			return
+		}
 		writeProblem(w, http.StatusConflict, "QUESTION_OPEN",
 			"Aguarde o tempo acabar antes de seguir.")
 		return

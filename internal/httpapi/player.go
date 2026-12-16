@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -25,7 +26,17 @@ const (
 
 // room returns the live room for a store entry, creating it on first use.
 func (d Deps) room(entry admin.Entry) *session.Room {
-	return d.Hub.GetOrCreate(entry.ID, entry.File, entry.Name(), entry.Quiz.Config, entry.Quiz.Questions)
+	room := d.Hub.GetOrCreate(entry.ID, entry.File, entry.Name(), entry.Quiz.Config, entry.Quiz.Questions)
+	// When the timer (leaderboardTime, ADR-0105) ends the match, the report is
+	// written by the same path as the manual "next" (L-5/D-42).
+	room.OnAutoFinish(func() {
+		if _, err := d.saveResult(entry, room, true); err != nil {
+			// Never log the path or the player data here; the admin sees the
+			// failure on the next panel poll (D-32).
+			log.Print("quaquaquiz: avanço automático não conseguiu gravar o resultado")
+		}
+	})
+	return room
 }
 
 // publicEntry loads an entry that players are allowed to see. A quiz that is not

@@ -110,6 +110,7 @@ export type QuizConfig = {
   speedScoring: boolean;
   lockOnFirstTap: boolean;
   questionTime: string;
+  leaderboardTime: string;
 };
 
 export type Question = {
