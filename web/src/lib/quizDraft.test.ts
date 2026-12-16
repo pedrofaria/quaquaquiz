@@ -3,6 +3,7 @@ import {
   addChoice,
   emptyQuestion,
   fromDetail,
+  newQuizDraft,
   parseSeconds,
   removeChoice,
   toYaml,
@@ -176,5 +177,31 @@ describe("choice helpers", () => {
       addChoice({ prompt: "P", correct: 0, choices: ["a"] }).choices,
     ).toEqual(["a", ""]);
     expect(emptyQuestion().choices.length).toBe(2);
+  });
+});
+
+describe("newQuizDraft", () => {
+  it("starts with the server defaults (specs/21 V-06) and one blank question", () => {
+    const d = newQuizDraft();
+    expect(d.name).toBe("");
+    expect(d.config).toEqual({
+      randomizeQuestions: false,
+      randomizeChoices: true,
+      showLeaderboard: true,
+      allowLateJoin: false,
+      speedScoring: true,
+      lockOnFirstTap: false,
+      questionTime: "30s",
+      leaderboardTime: "0s",
+    });
+    expect(d.questions).toEqual([
+      { prompt: "", correct: 0, choices: ["", ""] },
+    ]);
+  });
+
+  it("is not valid until the presenter fills it in", () => {
+    const paths = validateDraft(newQuizDraft()).map((e) => e.path);
+    expect(paths).toContain("name");
+    expect(paths).toContain("questions[0].prompt");
   });
 });

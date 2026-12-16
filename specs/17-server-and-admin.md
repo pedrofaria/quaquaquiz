@@ -136,7 +136,7 @@ sem confirmar.
 | Consequência | **existe UI de edição de quiz** → responde parcialmente `P-12`: o YAML **não** é a única forma de criar |
 
 `⏳ P-03` é pré-requisito: sem o schema do YAML não há como desenhar o formulário.
-`⏳ P-26` — o quiz criado começa vazio (1 pergunta em branco) ou vem de um template mínimo?
+**Decidido (2026-12-16):** tela própria `/admin/novo` com o mesmo formulário da edição (`QuizForm`). Começa com os defaults de `21` V-06 e **uma pergunta em branco** (P-26). Ao criar: `POST` com o nome (cria o arquivo) e depois `PUT` com o conteúdo do formulário; sem novo contrato de API. Se o `PUT` falhar, o quiz já existe e a tela oferece abri-lo para corrigir. Ao concluir, abre o quiz na aba **Editar** (`?tab=editar`).
 
 ## 7. Superfície HTTP proposta (a validar — nomes podem mudar)
 

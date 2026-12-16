@@ -54,6 +54,25 @@ export function fromDetail(detail: QuizDetail): QuizDraft {
   };
 }
 
+// A new quiz starts with the defaults of specs/21 V-06 and one blank question
+// (specs/17 P-26 decision: no template).
+export function newQuizDraft(): QuizDraft {
+  return {
+    name: "",
+    config: {
+      randomizeQuestions: false,
+      randomizeChoices: true,
+      showLeaderboard: true,
+      allowLateJoin: false,
+      speedScoring: true,
+      lockOnFirstTap: false,
+      questionTime: "30s",
+      leaderboardTime: "0s",
+    },
+    questions: [emptyQuestion()],
+  };
+}
+
 export function emptyQuestion(): DraftQuestion {
   return { prompt: "", correct: 0, choices: ["", ""] };
 }

@@ -39,22 +39,9 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const actionError = ref<string | null>(null);
 const busy = ref(false);
 
-// createQuiz asks only the name: the file is generated with one placeholder
-// question, then the panel editor opens (specs/17 §2.3).
-async function createQuiz() {
-  const name = window.prompt("Nome do novo quiz");
-  if (!name) return;
-  busy.value = true;
-  actionError.value = null;
-  try {
-    const created = await api.createQuiz(name);
-    await router.push({ name: "admin-quiz", params: { id: created.id } });
-  } catch (err) {
-    actionError.value =
-      err instanceof ApiError ? (err.detail ?? err.message) : "Falha ao criar.";
-  } finally {
-    busy.value = false;
-  }
+// Creating a quiz is a screen of its own with the editor form (specs/17 §6).
+function createQuiz() {
+  void router.push({ name: "admin-new" });
 }
 
 // importQuiz validates the file on the server and never overwrites (V-02).

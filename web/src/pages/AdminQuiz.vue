@@ -29,7 +29,7 @@ const quizId = Number(route.params.id);
 const quiz = ref<QuizDetail | null>(null);
 const participants = ref<ParticipantRow[]>([]);
 const ranking = ref<RankRow[]>([]);
-const tab = ref<Tab>("partida");
+const tab = ref<Tab>(route.query.tab === "editar" ? "editar" : "partida");
 const draft = ref<QuizDraft | null>(null);
 const yamlText = ref("");
 const editMode = ref<"form" | "yaml">("form");
