@@ -60,10 +60,10 @@ func (r *registry) remove(key string, s *socket) {
 
 // handleWS upgrades the connection, identifies the caller and pumps events.
 func (d Deps) handleWS(w http.ResponseWriter, r *http.Request) {
+	// Origin is checked by the library (same host only). Keep it enabled: a page
+	// on another origin must not open a socket with the participant cookie.
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		// The app is same-origin only; the token/cookie does the authorisation.
-		InsecureSkipVerify: true,
-		CompressionMode:    websocket.CompressionDisabled,
+		CompressionMode: websocket.CompressionDisabled,
 	})
 	if err != nil {
 		return

@@ -11,7 +11,7 @@
 | Milestone atual | **v0.1.0 entregue** (M0–M7 fechadas, M8 fechada com ressalva de carga) |
 | Fechadas | **M0, M1, M2, M3, M4, M5, M6, M7, M8** |
 | `make verify` | **verde** (lint+typecheck+test+build) |
-| Última tag | `checkpoint-spec-v0` |
+| Última tag | **nenhuma no repo** (`git tag` vazio; `checkpoint-spec-v0` e `v0.1.0` citadas antes não existem — criar só com OK do dono) |
 
 ## Milestones
 

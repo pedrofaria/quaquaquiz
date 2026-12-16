@@ -506,3 +506,30 @@ func TestWS_AdminFootprint(t *testing.T) {
 		}
 	}
 }
+
+// A socket from a foreign Origin must be refused even with a valid participant
+// cookie: the cookie is not a license for other sites to open the room.
+func TestWS_RejectsForeignOrigin(t *testing.T) {
+	g := newGameEnv(t, nil)
+	defer g.close()
+	if rec := g.adminPOST(t, "/api/admin/quizzes/"+itoa(g.quizID)+"/enable"); rec.Code != http.StatusOK {
+		t.Fatalf("enable: %d %s", rec.Code, rec.Body.String())
+	}
+	p := g.join(t, "Ana")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	wsURL := "ws" + strings.TrimPrefix(g.server.URL, "http") + "/ws"
+	opts := &websocket.DialOptions{HTTPHeader: http.Header{
+		"Cookie": []string{p.cookie.Name + "=" + p.cookie.Value},
+		"Origin": []string{"http://evil.example"},
+	}}
+	conn, res, err := websocket.Dial(ctx, wsURL, opts)
+	if err == nil {
+		conn.CloseNow()
+		t.Fatalf("socket with foreign Origin was accepted")
+	}
+	if res == nil || res.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for foreign Origin, got res=%v err=%v", res, err)
+	}
+}
