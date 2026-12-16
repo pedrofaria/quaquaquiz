@@ -11,6 +11,14 @@ import {
   type QuizDetail,
   type RankRow,
 } from "../lib/api";
+import QuizForm from "../components/QuizForm.vue";
+import {
+  fromDetail,
+  toYaml,
+  validateDraft,
+  type DraftError,
+  type QuizDraft,
+} from "../lib/quizDraft";
 
 type Tab = "partida" | "perguntas" | "editar";
 
@@ -22,7 +30,10 @@ const quiz = ref<QuizDetail | null>(null);
 const participants = ref<ParticipantRow[]>([]);
 const ranking = ref<RankRow[]>([]);
 const tab = ref<Tab>("partida");
-const draft = ref("");
+const draft = ref<QuizDraft | null>(null);
+const yamlText = ref("");
+const editMode = ref<"form" | "yaml">("form");
+const fieldErrors = ref<DraftError[]>([]);
 const qr = ref("");
 const joinUrl = ref("");
 const notice = ref("");
@@ -83,8 +94,8 @@ function handle(err: unknown) {
 async function load() {
   try {
     quiz.value = await api.getQuiz(quizId);
-    if (tab.value === "editar" && !draft.value) {
-      draft.value = toYaml(quiz.value);
+    if (!draft.value) {
+      draft.value = fromDetail(quiz.value);
     }
     await buildShare();
   } catch (err) {
@@ -114,25 +125,6 @@ async function buildShare() {
   } catch {
     qr.value = "";
   }
-}
-
-// Strings go out double-quoted (JSON string syntax is valid YAML), so a prompt
-// such as "Capital: Lisboa #1" cannot break the file.
-function toYaml(data: QuizDetail): string {
-  const lines = [`name: ${JSON.stringify(data.name)}`, "config:"];
-  for (const [key, value] of Object.entries(data.config)) {
-    lines.push(`  ${key}: ${value}`);
-  }
-  lines.push("questions:");
-  for (const question of data.questions) {
-    lines.push(`  - prompt: ${JSON.stringify(question.prompt)}`);
-    lines.push(`    correct: ${question.correct}`);
-    lines.push("    choices:");
-    for (const choice of question.choices) {
-      lines.push(`      - ${JSON.stringify(choice)}`);
-    }
-  }
-  return `${lines.join("\n")}\n`;
 }
 
 async function run(action: () => Promise<unknown>, done: string) {
@@ -179,19 +171,60 @@ const stop = () =>
       : "Partida encerrada e resultado gravado.";
   }, "Partida encerrada e resultado gravado.");
 
+// Switching to the YAML view generates the text from the form; leaving it
+// discards unsaved YAML edits (there is no YAML parser in the browser).
+watch(editMode, (mode, previous) => {
+  if (!draft.value) return;
+  if (mode === "yaml") {
+    yamlText.value = toYaml(draft.value);
+  } else if (previous === "yaml" && yamlText.value !== toYaml(draft.value)) {
+    if (!window.confirm("Descartar as alterações feitas no YAML?")) {
+      editMode.value = "yaml";
+      return;
+    }
+    yamlText.value = "";
+  }
+});
+
 async function save() {
   busy.value = true;
   errorText.value = "";
   notice.value = "";
+  fieldErrors.value = [];
+  let body: string;
+  if (editMode.value === "form") {
+    if (!draft.value) return;
+    const problems = validateDraft(draft.value);
+    if (problems.length > 0) {
+      fieldErrors.value = problems;
+      errorText.value = "Corrija os campos destacados antes de salvar.";
+      busy.value = false;
+      return;
+    }
+    body = toYaml(draft.value);
+  } else {
+    body = yamlText.value;
+  }
   try {
-    quiz.value = await api.saveQuiz(quizId, draft.value);
-    draft.value = toYaml(quiz.value);
+    quiz.value = await api.saveQuiz(quizId, body);
+    draft.value = fromDetail(quiz.value);
+    yamlText.value = "";
     notice.value = "Quiz salvo.";
   } catch (err) {
+    if (err instanceof ApiError && err.errors.length > 0) {
+      fieldErrors.value = err.errors;
+    }
     handle(err);
   } finally {
     busy.value = false;
   }
+}
+
+function discardEdits() {
+  if (quiz.value) draft.value = fromDetail(quiz.value);
+  yamlText.value = "";
+  fieldErrors.value = [];
+  errorText.value = "";
 }
 
 function copyLink() {
@@ -206,14 +239,6 @@ function moderate(pid: string, name: string, action: "kick" | "ban") {
     `${name}: ${verb === "banir" ? "banido" : "removido"}.`,
   );
 }
-
-// The draft is filled when the tab opens, not only when the page loads: the
-// quiz is usually fetched while "Partida" is the active tab.
-watch(tab, (next) => {
-  if (next === "editar" && !draft.value && quiz.value) {
-    draft.value = toYaml(quiz.value);
-  }
-});
 
 onMounted(async () => {
   await load();
@@ -478,39 +503,68 @@ onUnmounted(() => {
 
     <!-- Editar -->
     <template v-else>
-      <UCard>
-        <p class="mb-2 text-sm text-gray-500">
-          O quiz é o arquivo `.qqq.yaml`. Salvar valida tudo e regrava o arquivo
-          em disco (a versão anterior fica em `.bak`).
+      <UAlert
+        v-if="!canEdit"
+        color="warning"
+        variant="subtle"
+        title="Pare a partida para editar"
+        class="mb-3"
+      />
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sm text-gray-500">
+          Salvar valida tudo e regrava o arquivo (a versão anterior fica
+          guardada num .bak).
         </p>
-        <UAlert
-          v-if="!canEdit"
-          color="warning"
-          variant="subtle"
-          title="Pare a partida para editar"
-          class="mb-2"
-        />
+        <div class="flex gap-1" role="group" aria-label="Modo de edição">
+          <UButton
+            size="sm"
+            :variant="editMode === 'form' ? 'solid' : 'outline'"
+            color="primary"
+            :aria-pressed="editMode === 'form'"
+            @click="editMode = 'form'"
+            >Formulário</UButton
+          >
+          <UButton
+            size="sm"
+            :variant="editMode === 'yaml' ? 'solid' : 'outline'"
+            color="primary"
+            :aria-pressed="editMode === 'yaml'"
+            @click="editMode = 'yaml'"
+            >YAML (avançado)</UButton
+          >
+        </div>
+      </div>
+
+      <QuizForm
+        v-if="editMode === 'form' && draft"
+        v-model="draft"
+        :disabled="!canEdit"
+        :errors="fieldErrors"
+      />
+
+      <UCard v-else>
         <textarea
-          v-model="draft"
+          v-model="yamlText"
           spellcheck="false"
           rows="24"
           class="w-full rounded-lg border border-gray-200 bg-white p-3 font-mono text-xs leading-relaxed text-black outline-none focus:border-primary disabled:opacity-50"
           :disabled="!canEdit"
         />
-        <div class="mt-2 flex gap-2">
-          <UButton :loading="busy" :disabled="!canEdit" @click="save"
-            >Salvar</UButton
-          >
-          <UButton
-            variant="outline"
-            color="neutral"
-            :disabled="!quiz"
-            @click="draft = quiz ? toYaml(quiz) : ''"
-          >
-            Descartar alterações
-          </UButton>
-        </div>
       </UCard>
+
+      <div class="mt-4 flex gap-2">
+        <UButton :loading="busy" :disabled="!canEdit" @click="save"
+          >Salvar</UButton
+        >
+        <UButton
+          variant="outline"
+          color="neutral"
+          :disabled="!quiz"
+          @click="discardEdits"
+        >
+          Descartar alterações
+        </UButton>
+      </div>
     </template>
   </main>
 </template>
