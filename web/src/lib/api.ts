@@ -195,7 +195,12 @@ export const api = {
     ),
 
   next: (id: number) =>
-    request<{ id: number; state: QuizState }>(`/api/admin/quizzes/${id}/next`, {
+    request<{
+      id: number;
+      state: QuizState;
+      resultFile?: string;
+      partial?: boolean;
+    }>(`/api/admin/quizzes/${id}/next`, {
       method: "POST",
     }),
 

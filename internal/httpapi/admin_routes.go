@@ -256,6 +256,12 @@ func (d Deps) setState(target admin.State) http.HandlerFunc {
 		}
 		if target == admin.StateEnabled && entry.Quiz != nil {
 			room := d.room(entry)
+			if room.MatchFinished() {
+				// A finished match leaves no players, answers or scores behind
+				// (D-41) and the previous report must not be reused (L-8/D-42).
+				room.Reopen()
+				d.results.clear(entry.ID)
+			}
 			room.SetStatus(session.StatusEnabled)
 		}
 		if target == admin.StateLoaded {
@@ -295,7 +301,9 @@ func (d Deps) startQuiz(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"id": entry.ID, "state": string(state)})
 }
 
-// nextQuestion opens the next question after the reveal (specs/19 §2).
+// nextQuestion opens the next question after the reveal (specs/19 §2). When the
+// last question closes, this same call finishes the match and writes the report
+// (L-5/L-9 — the automatic path must behave like the manual one).
 func (d Deps) nextQuestion(w http.ResponseWriter, r *http.Request) {
 	entry, ok := d.quizForID(r)
 	if !ok {
@@ -313,11 +321,43 @@ func (d Deps) nextQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state := string(admin.StateRunning)
+	out := map[string]any{"id": entry.ID}
 	if room.Status() == session.StatusFinished {
-		_, _ = d.Store.SetState(entry.ID, admin.StateFinished)
-		state = string(admin.StateFinished)
+		saved, err := d.saveResult(entry, room, true)
+		if err != nil {
+			writeProblem(w, http.StatusInternalServerError, "RESULT_WRITE_FAILED",
+				"Não consegui gravar o resultado: "+err.Error())
+			return
+		}
+		state = string(admin.StateLoaded)
+		out["resultFile"] = saved.Path
+		out["partial"] = saved.Partial
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"id": entry.ID, "state": state})
+	out["state"] = state
+	writeJSON(w, http.StatusOK, out)
+}
+
+// saveResult finishes the room and writes the .md once (D-42). A repeated call
+// returns the file already written for this quiz instead of writing another.
+func (d Deps) saveResult(entry admin.Entry, room *session.Room, complete bool) (savedResult, error) {
+	if previous, done := d.results.get(entry.ID); done {
+		return previous, nil
+	}
+	res, _, err := room.Finish(nowFunc(d), complete)
+	if err != nil {
+		return savedResult{}, err
+	}
+	path, err := result.Save(filepath.Join(d.Store.Dir(), result.DirName), res)
+	if err != nil {
+		// The quiz stays running so the admin can try again (D-32).
+		return savedResult{}, err
+	}
+	_, _ = d.Store.SetState(entry.ID, admin.StateFinished)
+	_, _ = d.Store.SetState(entry.ID, admin.StateLoaded)
+	room.SetStatus(session.StatusLoaded)
+	saved := savedResult{Path: path, Partial: !res.Complete}
+	d.results.set(entry.ID, saved)
+	return saved, nil
 }
 
 func (d Deps) stopQuiz(w http.ResponseWriter, r *http.Request) {
@@ -332,39 +372,23 @@ func (d Deps) stopQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A repeated stop returns the file already written (idempotent, D-42).
-	if previous, done := d.results.get(entry.ID); done {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"id":         entry.ID,
-			"state":      string(admin.StateLoaded),
-			"resultFile": previous.Path,
-			"partial":    previous.Partial,
-		})
-		return
-	}
-
-	res, _, err := room.Finish(nowFunc(d), room.Status() != session.StatusRunning)
+	complete := room.Status() != session.StatusRunning
+	saved, err := d.saveResult(entry, room, complete)
 	if err != nil {
-		storeError(w, admin.ErrNotRunning)
-		return
-	}
-
-	path, werr := result.Save(filepath.Join(d.Store.Dir(), result.DirName), res)
-	if werr != nil {
-		// The quiz stays running so the admin can try again (D-32).
+		if errors.Is(err, session.ErrNotRunning) {
+			storeError(w, admin.ErrNotRunning)
+			return
+		}
 		writeProblem(w, http.StatusInternalServerError, "RESULT_WRITE_FAILED",
-			"Não consegui gravar o resultado: "+werr.Error())
+			"Não consegui gravar o resultado: "+err.Error())
 		return
 	}
-	_, _ = d.Store.SetState(entry.ID, admin.StateFinished)
-	_, _ = d.Store.SetState(entry.ID, admin.StateLoaded)
-	room.SetStatus(session.StatusLoaded)
-	d.results.set(entry.ID, savedResult{Path: path, Partial: !res.Complete})
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"id":         entry.ID,
 		"state":      string(admin.StateLoaded),
-		"resultFile": path,
-		"partial":    !res.Complete,
+		"resultFile": saved.Path,
+		"partial":    saved.Partial,
 	})
 }
 

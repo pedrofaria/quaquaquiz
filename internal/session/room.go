@@ -494,6 +494,14 @@ func (r *Room) Finish(at time.Time, complete bool) (Result, []Event, error) {
 	return res, events, nil
 }
 
+// MatchFinished reports whether a match was already played in this room, so the
+// next one can start from a clean state (D-41).
+func (r *Room) MatchFinished() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.finished
+}
+
 // Reopen resets the room so the quiz can run again (C-26).
 func (r *Room) Reopen() {
 	r.mu.Lock()
@@ -625,12 +633,11 @@ func (r *Room) PersonalOutcome(pid string) (myChoice, points int) {
 }
 
 // RevealData returns the last closed question with counts (empty when none).
+// After the final question r.index points one past the deck, so there is
+// nothing to reveal and the caller must get ok=false instead of a panic.
 func (r *Room) RevealData() (RevealData, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.index < 0 {
-		return RevealData{}, false
-	}
 	return r.revealLocked()
 }
 
@@ -769,7 +776,10 @@ func (r *Room) closeQuestionLocked(reason string) []Event {
 	r.open = false
 	r.recomputeScoresLocked()
 
-	reveal, _ := r.revealLocked()
+	reveal, ok := r.revealLocked()
+	if !ok {
+		return nil
+	}
 	events := []Event{{Type: "reveal", Data: reveal}}
 	if r.Config.ShowLeaderboard {
 		events = append(events, Event{Type: "leaderboard", Data: LeaderboardData{Top: topN(r.rankingLocked(), 5)}})
@@ -778,6 +788,9 @@ func (r *Room) closeQuestionLocked(reason string) []Event {
 }
 
 func (r *Room) revealLocked() (RevealData, bool) {
+	if r.index < 0 || r.index >= len(r.order) {
+		return RevealData{}, false
+	}
 	q := r.Questions[r.order[r.index]]
 	// Counts are collected by original index, then re-expressed in the order the
 	// players saw the choices (the client only knows that order).

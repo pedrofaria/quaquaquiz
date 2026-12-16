@@ -287,6 +287,146 @@ func TestGameFlow_EndToEnd(t *testing.T) {
 	}
 }
 
+// playFullMatch enables the quiz, plays every question with one player and
+// returns the report path the last advance reported. The player name must be
+// unique per match, because enabling after a finished match starts a fresh
+// lobby (D-41).
+func (g *gameEnv) playFullMatch(t *testing.T, name string) string {
+	t.Helper()
+	if rec := g.adminPOST(t, "/api/admin/quizzes/"+itoa(g.quizID)+"/enable"); rec.Code != http.StatusOK {
+		t.Fatalf("enable (%s): %d %s", name, rec.Code, rec.Body.String())
+	}
+	p := g.join(t, name)
+	conn, cancel := g.dial(t, p)
+	defer cancel()
+	defer conn.CloseNow()
+	ctx := context.Background()
+	waitFor(t, ctx, conn, "hello_ok")
+
+	if rec := g.adminPOST(t, "/api/admin/quizzes/"+itoa(g.quizID)+"/start"); rec.Code != http.StatusOK {
+		t.Fatalf("start (%s): %d %s", name, rec.Code, rec.Body.String())
+	}
+
+	resultFile := ""
+	for i := 0; i < 2; i++ {
+		waitFor(t, ctx, conn, "question")
+		frame, _ := json.Marshal(map[string]any{"type": "answer", "data": map[string]any{"choice": i}})
+		if err := conn.Write(ctx, websocket.MessageText, frame); err != nil {
+			t.Fatalf("write answer %d: %v", i, err)
+		}
+		waitFor(t, ctx, conn, "reveal")
+		rec := g.adminPOST(t, "/api/admin/quizzes/"+itoa(g.quizID)+"/next")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("next %d (%s): %d %s", i, name, rec.Code, rec.Body.String())
+		}
+		var out struct {
+			ResultFile string `json:"resultFile"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("next decode: %v", err)
+		}
+		if out.ResultFile != "" {
+			resultFile = out.ResultFile
+		}
+	}
+	return resultFile
+}
+
+// TestNaturalFinish_WritesReport covers L-5: when the last question closes and
+// the admin advances, the .md must be written (the automatic path) and the quiz
+// must go back to `loaded`. The panel claims "resultado gravado", so a missing
+// file is a lie shown to the presenter.
+func TestNaturalFinish_WritesReport(t *testing.T) {
+	g := newGameEnv(t, nil)
+	defer g.close()
+
+	report := g.playFullMatch(t, "Ana")
+	if report == "" {
+		t.Fatal("o último next deveria informar o arquivo de resultado")
+	}
+	if strings.Contains(report, "-PARCIAL") {
+		t.Fatalf("a partida foi completa, o arquivo não pode ser parcial: %s", report)
+	}
+	body, err := os.ReadFile(report)
+	if err != nil {
+		t.Fatalf("resultado não foi escrito em disco: %v", err)
+	}
+	for _, want := range []string{"## Ranking final", "Ana"} {
+		if !strings.Contains(string(body), want) {
+			t.Fatalf("relatório sem %q:\n%s", want, body)
+		}
+	}
+
+	// The live panel keeps polling after the end: it must answer 200, not panic.
+	req, _ := http.NewRequest(http.MethodGet, g.server.URL+"/api/admin/quizzes/"+itoa(g.quizID)+"/results?token="+g.token, nil)
+	rec := httptest.NewRecorder()
+	g.handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("results depois do fim: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// And the quiz is back to `loaded`, ready to be enabled again (L-6/L-8).
+	detail, _ := http.NewRequest(http.MethodGet, g.server.URL+"/api/admin/quizzes/"+itoa(g.quizID)+"?token="+g.token, nil)
+	drec := httptest.NewRecorder()
+	g.handler.ServeHTTP(drec, detail)
+	if drec.Code != http.StatusOK {
+		t.Fatalf("detalhe: %d %s", drec.Code, drec.Body.String())
+	}
+	var state struct {
+		State string `json:"state"`
+	}
+	if err := json.Unmarshal(drec.Body.Bytes(), &state); err != nil {
+		t.Fatalf("detalhe decode: %v", err)
+	}
+	if state.State != "loaded" {
+		t.Fatalf("depois de finalizar o quiz volta para loaded, veio %q", state.State)
+	}
+}
+
+// TestSecondMatch_WritesAnotherReport covers L-8/D-41: after a finished match the
+// quiz can run again from a clean state, and each match leaves its own report.
+func TestSecondMatch_WritesAnotherReport(t *testing.T) {
+	g := newGameEnv(t, nil)
+	defer g.close()
+
+	first := g.playFullMatch(t, "Ana")
+	if first == "" {
+		t.Fatal("a primeira partida deveria gravar o resultado")
+	}
+
+	// Re-enabling after the end starts a fresh lobby: no players, no scores.
+	if rec := g.adminPOST(t, "/api/admin/quizzes/"+itoa(g.quizID)+"/enable"); rec.Code != http.StatusOK {
+		t.Fatalf("enable: %d %s", rec.Code, rec.Body.String())
+	}
+	preq, _ := http.NewRequest(http.MethodGet, g.server.URL+"/api/admin/quizzes/"+itoa(g.quizID)+"/participants?token="+g.token, nil)
+	prec := httptest.NewRecorder()
+	g.handler.ServeHTTP(prec, preq)
+	var people struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(prec.Body.Bytes(), &people); err != nil {
+		t.Fatalf("participants decode: %v", err)
+	}
+	if len(people.Items) != 0 {
+		t.Fatalf("a nova partida começa sem jogadores da anterior, veio %v", people.Items)
+	}
+
+	second := g.playFullMatch(t, "Bruno")
+	if second == "" {
+		t.Fatal("a segunda partida deveria gravar o resultado")
+	}
+	if second == first {
+		t.Fatalf("cada partida gera seu próprio arquivo, veio %s duas vezes", first)
+	}
+	body, err := os.ReadFile(second)
+	if err != nil {
+		t.Fatalf("ler segundo resultado: %v", err)
+	}
+	if !strings.Contains(string(body), "Bruno") || strings.Contains(string(body), "Ana") {
+		t.Fatalf("o segundo relatório deve conter só os jogadores da segunda partida:\n%s", body)
+	}
+}
+
 func TestJoin_RequiresEnabledQuiz(t *testing.T) {
 	g := newGameEnv(t, nil)
 	defer g.close()

@@ -448,7 +448,10 @@ func TestReveal_UsesDisplayOrder(t *testing.T) {
 	if _, err := f.room.Answer(ana, correctShown, f.clock); err != nil {
 		t.Fatalf("resposta falhou: %v", err)
 	}
-	if _, err := f.room.Answer(bruno, 0, f.clock); err != nil {
+	// Bruno picks another option so the counts can tell the two apart even when
+	// the shuffle happens to put the right answer at index 0.
+	other := (correctShown + 1) % len(q.Choices)
+	if _, err := f.room.Answer(bruno, other, f.clock); err != nil {
 		t.Fatalf("resposta falhou: %v", err)
 	}
 	reveal, ok := f.room.RevealData()
@@ -468,6 +471,35 @@ func TestReveal_UsesDisplayOrder(t *testing.T) {
 	}
 	if reveal.Counts[correctShown] != 1 {
 		t.Fatalf("a alternativa correta deveria ter 1 escolha: %v", reveal.Counts)
+	}
+}
+
+func TestRevealData_AfterLastQuestionDoesNotPanic(t *testing.T) {
+	f := newFixture(t, nil)
+	f.connect(t, "Ana")
+	if _, err := f.room.Start(); err != nil {
+		t.Fatalf("start falhou: %v", err)
+	}
+	for i := 0; f.room.Status() == StatusRunning; i++ {
+		if i > 10 {
+			t.Fatal("a partida não terminou")
+		}
+		if _, err := f.room.CloseQuestion(); err != nil {
+			t.Fatalf("close %d falhou: %v", i, err)
+		}
+		if _, err := f.room.Next(); err != nil {
+			t.Fatalf("next %d falhou: %v", i, err)
+		}
+	}
+	if f.room.Status() != StatusFinished {
+		t.Fatalf("status deveria ser finished, veio %s", f.room.Status())
+	}
+
+	// After the last question the index points past the end of the deck. There
+	// is nothing left to reveal and the call must not index out of range: the
+	// admin panel polls this route, so a panic here is a live 500 (regression).
+	if reveal, ok := f.room.RevealData(); ok {
+		t.Fatalf("não há pergunta para revelar depois do fim, veio %+v", reveal)
 	}
 }
 

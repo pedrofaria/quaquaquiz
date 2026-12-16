@@ -138,8 +138,10 @@ async function run(action: () => Promise<unknown>, done: string) {
   errorText.value = "";
   notice.value = "";
   try {
-    await action();
-    notice.value = done;
+    // An action may return its own message (e.g. the last advance finishing the
+    // match); otherwise the generic one is shown.
+    const message = await action();
+    notice.value = typeof message === "string" && message ? message : done;
     await load();
     await loadLive();
   } catch (err) {
@@ -153,13 +155,26 @@ const enable = () =>
   run(() => api.enable(quizId), "Quiz habilitado. Já pode receber jogadores.");
 const disable = () => run(() => api.disable(quizId), "Quiz desabilitado.");
 const start = () => run(() => api.start(quizId), "Partida iniciada.");
-const next = () => run(() => api.next(quizId), "Próxima pergunta liberada.");
+const next = () =>
+  run(async () => {
+    const out = await api.next(quizId);
+    // The last advance finishes the match and writes the report (L-5).
+    if (out.resultFile) {
+      resultFile.value = out.resultFile;
+      return out.partial
+        ? "Partida finalizada e resultado parcial gravado."
+        : "Partida finalizada e resultado gravado.";
+    }
+    return "";
+  }, "Próxima pergunta liberada.");
 
 const stop = () =>
   run(async () => {
     const out = await api.stop(quizId);
     resultFile.value = out.resultFile;
-    return out;
+    return out.partial
+      ? "Partida encerrada e resultado parcial gravado."
+      : "Partida encerrada e resultado gravado.";
   }, "Partida encerrada e resultado gravado.");
 
 async function save() {
