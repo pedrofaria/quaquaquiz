@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Panel screen for one quiz: state machine, share, participants, live ranking
 // and the YAML editor (specs/17 §2).
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import QRCode from "qrcode";
 import {
@@ -116,18 +116,20 @@ async function buildShare() {
   }
 }
 
+// Strings go out double-quoted (JSON string syntax is valid YAML), so a prompt
+// such as "Capital: Lisboa #1" cannot break the file.
 function toYaml(data: QuizDetail): string {
-  const lines = [`name: ${data.name}`, "config:"];
+  const lines = [`name: ${JSON.stringify(data.name)}`, "config:"];
   for (const [key, value] of Object.entries(data.config)) {
     lines.push(`  ${key}: ${value}`);
   }
   lines.push("questions:");
   for (const question of data.questions) {
-    lines.push(`  - prompt: ${question.prompt}`);
+    lines.push(`  - prompt: ${JSON.stringify(question.prompt)}`);
     lines.push(`    correct: ${question.correct}`);
     lines.push("    choices:");
     for (const choice of question.choices) {
-      lines.push(`      - ${choice}`);
+      lines.push(`      - ${JSON.stringify(choice)}`);
     }
   }
   return `${lines.join("\n")}\n`;
@@ -204,6 +206,14 @@ function moderate(pid: string, name: string, action: "kick" | "ban") {
     `${name}: ${verb === "banir" ? "banido" : "removido"}.`,
   );
 }
+
+// The draft is filled when the tab opens, not only when the page loads: the
+// quiz is usually fetched while "Partida" is the active tab.
+watch(tab, (next) => {
+  if (next === "editar" && !draft.value && quiz.value) {
+    draft.value = toYaml(quiz.value);
+  }
+});
 
 onMounted(async () => {
   await load();
