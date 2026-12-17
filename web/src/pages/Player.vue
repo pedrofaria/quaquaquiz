@@ -366,23 +366,42 @@ onUnmounted(() => {
           v-for="choice in question.choices"
           :key="choice.index"
           type="button"
-          class="flex items-center gap-3 rounded-xl border p-3 text-left text-base transition"
+          class="flex items-center gap-3 rounded-xl border p-3 text-left text-base transition disabled:cursor-not-allowed disabled:opacity-80"
           :class="
             selected === choice.index
-              ? 'border-primary bg-primary/10 font-semibold'
-              : 'border-gray-200 hover:border-gray-300'
+              ? 'border-emerald-600 bg-emerald-50 text-gray-800 font-semibold shadow-sm ring-2 ring-emerald-600/25'
+              : 'border-gray-200 text-gray-500 hover:border-gray-300 hover:bg-gray-50'
           "
           :disabled="locked"
           :aria-pressed="selected === choice.index"
-          :aria-label="`Alternativa ${String.fromCharCode(65 + choice.index)}: ${choice.text}`"
+          :aria-label="`Alternativa ${String.fromCharCode(65 + choice.index)}: ${choice.text}${selected === choice.index ? ' (selecionada)' : ''}`"
           @click="choose(choice.index)"
         >
           <span
-            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-xs font-bold"
+            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold"
+            :class="
+              selected === choice.index
+                ? 'bg-emerald-700 text-white'
+                : 'bg-gray-100 text-gray-500'
+            "
           >
             {{ String.fromCharCode(65 + choice.index) }}
           </span>
-          <span class="min-w-0">{{ choice.text }}</span>
+          <span class="min-w-0 flex-1">{{ choice.text }}</span>
+          <!-- A marca não é só cor: quem não distingue verde vê o check (specs/09 §2) -->
+          <svg
+            v-if="selected === choice.index"
+            class="h-5 w-5 shrink-0 text-emerald-700"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0L3.3 9.7a1 1 0 1 1 1.4-1.4l3.8 3.8 6.8-6.8a1 1 0 0 1 1.4 0Z"
+              clip-rule="evenodd"
+            />
+          </svg>
         </button>
       </div>
 
@@ -405,8 +424,10 @@ onUnmounted(() => {
           class="rounded-xl border p-3"
           :class="
             choice.index === reveal.correct
-              ? 'border-green-500 bg-green-50'
-              : 'border-gray-200'
+              ? 'border-emerald-600 bg-emerald-50 text-gray-800'
+              : choice.index === reveal.myChoice
+                ? 'border-gray-300 bg-gray-50 text-gray-600'
+                : 'border-gray-200 text-gray-500'
           "
         >
           <div class="flex items-center justify-between text-sm">
@@ -429,7 +450,9 @@ onUnmounted(() => {
             <div
               class="h-full"
               :class="
-                choice.index === reveal.correct ? 'bg-green-500' : 'bg-gray-400'
+                choice.index === reveal.correct
+                  ? 'bg-emerald-600'
+                  : 'bg-gray-400'
               "
               :style="{ width: `${barWidth(reveal, choice.index)}%` }"
             />

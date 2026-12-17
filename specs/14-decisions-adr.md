@@ -215,3 +215,38 @@ identificado só pelo cookie.
 - Depois da última pergunta, o avanço automático finaliza a partida e grava o `.md` exatamente como o caminho manual (L-5/L-9, D-42).
 **Alternativas:** avanço automático também para a revelação (rejeitado pelo dono: só o parcial); padrão automático com 8 s (rejeitado: muda quizzes existentes).
 **Consequências:** o `.md` e o estado do quiz precisam ser gravados também quando o avanço é automático, por isso o gatilho de finalização vive em `httpapi`, não só em `session`.
+
+## ADR-0106 — Cores do estado `selected` da alternativa (jogador)
+
+**Status:** Aceito
+**Contexto:** o estado selecionado usava `border-primary bg-primary/10 font-semibold` — a cor de marca
+do tema (`--ui-primary`, herdada do Nuxt UI e hoje um verde-claro, `oklch(72.3% .219 149.579)` =
+`green-500` `#00c950`) como um véu de 10 % no fundo. Medido: esse véu sobre o branco dá **1,09:1** —
+praticamente indistinguível do card (o dono descreveu como *"fica com fundo branco"*) — e a borda
+`primary` dá **2,22:1** contra o branco, abaixo dos 3:1 que o WCAG 1.4.11 pede para indicador de
+estado. A pílula A–F continuava `bg-gray-100` e o texto, herdado do app (`oklch(37,2% .044 257.287)`),
+já era legível (9,5:1) e não mudava — ou seja, o defeito era **ver qual alternativa estava marcada**,
+e o único sinal era uma cor (contrariando `20` §D-54 e `09` §9 "cor + ícone"). A regra de tokens de
+`09` §2 (`--qq-*`, proibido literal) descreve um `globals.css` que não existe no código: a
+implementação vigente usa Nuxt UI v4 + utilitários Tailwind.
+**Decisão:**
+- O estado `selected` **não usa a cor de marca**. Usa um par fixo, independente do tema: fundo
+  `emerald-50`, borda `emerald-600`, texto `gray-800` semibold, anel `emerald-600/25`, e a pílula A–F
+  vira `bg-emerald-700` com letra branca.
+- O mesmo par vale para a alternativa correta no `reveal` (`emerald-600` no lugar de `green-500`, que
+  com texto branco só atinge 3,3:1).
+- Contraste medido: borda `emerald-600` contra o branco **3,67:1** (passa 1.4.11); texto sobre o fundo
+  de seleção **13,9:1** (AAA); letra branca na pílula `emerald-700` **5,4:1** (AA). O véu de fundo
+  segue discreto de propósito (1,05:1): quem carrega o estado é borda + pílula + texto + check.
+- A seleção **não é só cor**: entra um ícone de check (com `aria-hidden`) e o `aria-label` ganha o
+  sufixo "(selecionada)", atendendo quem não distingue verde e quem usa leitor de tela.
+- Os limites ficam guardados por teste (`web/src/lib/color.test.ts`, cálculo WCAG em
+  `web/src/lib/color.ts`), inclusive os valores reprovados do estado antigo — trocar a paleta por um
+  verde claro volta a quebrar o CI em vez de voltar a ficar invisível.
+**Alternativas:** escurecer a marca do tema (rejeitado: a marca também pinta botões grandes da tela
+do host e perderia identidade); manter fundo fraco e só escurecer o texto (rejeitado: 4,5:1 no limite
+não separa bem a alternativa marcada das outras); marcar com borda apenas (rejeitado: sinaliza mal em
+tela de celular com sol).
+**Consequências:** o design system deixa de ter uma única cor de destaque derivada da marca para os
+estados de alternativa; a paleta de `ChoiceButton` (6 cores) segue em aberto para a tela do telão, que
+ainda não usa essas classes.

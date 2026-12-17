@@ -111,7 +111,7 @@ ecossistema; misturar duplica dependências).
 | `Table` | default, compact | relatório; header sticky; números alinhados à direita |
 | `PinInput` | 6 dígitos | auto-advance, cola de 6 dígitos, teclado numérico (`inputmode="numeric"`) |
 | `TimerRing` / `TimerBar` | ring (telão), bar (celular) | `role="timer"`; anima com `transform` (não `width`) |
-| `ChoiceButton` | 6 cores, estados: idle/selected/correct/wrong/disabled | 56 px min; letra A–F + texto; `aria-pressed` |
+| `ChoiceButton` | 6 cores, estados: idle/selected/correct/wrong/disabled | 56 px min; letra A–F + texto; `aria-pressed`; **o estado `selected` não usa a cor de marca nem texto cinza** — ver ADR-0106 |
 | `LeaderboardRow` | variantes `host`/`player`, destaque `up` | números tabulares; avatar determinístico por `avatarSeed` |
 | `Avatar` | gerado | emoji + cor derivados de hash do `avatarSeed` (sem imagem remota) |
 | `Skeleton` | text, block, row | shimmer desabilitado em `prefers-reduced-motion` |
